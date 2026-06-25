@@ -1,0 +1,8 @@
+streamlit
+requests
+pandas
+plotly
+langdetect
+deep-translator
+fpdf2
+beautifulsoup4

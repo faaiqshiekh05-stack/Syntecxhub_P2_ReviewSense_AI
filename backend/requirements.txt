@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pymysql
+python-dotenv
+textblob
+pydantic
+bcrypt
+beautifulsoup4
+requests

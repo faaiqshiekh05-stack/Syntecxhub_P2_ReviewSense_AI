@@ -1,0 +1,21 @@
+# Virtual environments
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+
+# Real user data
+users_query.sql
+Number_of_reviews_Product.sql
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/

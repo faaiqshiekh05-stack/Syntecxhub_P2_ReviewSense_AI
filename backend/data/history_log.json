@@ -1,0 +1,98 @@
+[
+    {
+        "text": "this is the amazing product",
+        "sentiment": "Positive",
+        "polarity": 0.6,
+        "confidence": 0.6,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:35:54"
+    },
+    {
+        "text": "classical product",
+        "sentiment": "Neutral",
+        "polarity": 0.0,
+        "confidence": 0.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:36:26"
+    },
+    {
+        "text": "classical product",
+        "sentiment": "Neutral",
+        "polarity": 0.0,
+        "confidence": 0.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:36:49"
+    },
+    {
+        "text": "ye boht acha product ha",
+        "sentiment": "Neutral",
+        "polarity": 0.0,
+        "confidence": 0.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:37:02"
+    },
+    {
+        "text": "ye boht acha product ha",
+        "sentiment": "Neutral",
+        "polarity": 0.0,
+        "confidence": 0.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:37:07"
+    },
+    {
+        "text": "that product is worst",
+        "sentiment": "Negative",
+        "polarity": -1.0,
+        "confidence": 1.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:37:21"
+    },
+    {
+        "text": "that product is worst",
+        "sentiment": "Negative",
+        "polarity": -1.0,
+        "confidence": 1.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 08:37:31"
+    },
+    {
+        "text": "great product",
+        "sentiment": "Positive",
+        "polarity": 0.8,
+        "confidence": 0.8,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-02-28 11:32:29"
+    },
+    {
+        "text": "worst ever product",
+        "sentiment": "Negative",
+        "polarity": -1.0,
+        "confidence": 1.0,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-03-02 09:40:17"
+    },
+    {
+        "text": "good phone but price was bit higher",
+        "sentiment": "Positive",
+        "polarity": 0.47,
+        "confidence": 0.47,
+        "model": "BERT (Deep Learning)",
+        "timestamp": "2026-03-02 09:41:10"
+    },
+    {
+        "text": "the battery was good enogh to be charged but the quality of phone was great.i like the way of delivery but the cost is higher than the others.the design of the phone is attractive.",
+        "sentiment": "Positive",
+        "polarity": 0.58,
+        "confidence": 0.58,
+        "model": "GPT-4 (LLM)",
+        "timestamp": "2026-03-02 09:42:46"
+    },
+    {
+        "text": "the battery was good enogh to be charged but the quality of phone was great.i like the way of delivery but the cost is higher than the others.the design of the phone is attractive.",
+        "sentiment": "Positive",
+        "polarity": 0.58,
+        "confidence": 0.58,
+        "model": "TextBlob (Fast)",
+        "timestamp": "2026-03-02 09:43:03"
+    }
+]
