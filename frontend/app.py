@@ -16,7 +16,7 @@ CATEGORIES = ["General","Electronic Devices","Electronic Accessories","TV & Home
     "Home & Lifestyle","Sports & Outdoor","Watches, Bags & Jewellery","Automotive & Motorbike"]
 
 for k,v in {'enable_translation':True,'ban_threshold':-30,'logged_in':False,'user_name':"",
-    'user_id':None,'selected_batch_id':None,'selected_batch_name':"All Data",
+    'user_id':None,'access_token':None,'chat_messages':[],'selected_batch_id':None,'selected_batch_name':"All Data",
     'active_menu':"Dashboard"}.items():
     if k not in st.session_state: st.session_state[k]=v
 
@@ -527,9 +527,28 @@ def area_chart(df,x,y):
 def api(endpoint,method='GET',**kw):
     try:
         fn=requests.get if method=='GET' else (requests.post if method=='POST' else requests.delete)
-        r=fn(f"{API_URL}{endpoint}",**kw)
+        headers=kw.pop("headers",{})
+        if st.session_state.get('access_token'):
+            headers={**headers,"Authorization":f"Bearer {st.session_state['access_token']}"}
+        r=fn(f"{API_URL}{endpoint}",headers=headers,**kw)
+        if r.status_code==401:
+            handle_unauthorized()
+            return None
         return r.json() if r.status_code==200 else None
     except: return None
+
+def auth_headers():
+    token=st.session_state.get('access_token')
+    return {"Authorization":f"Bearer {token}"} if token else {}
+
+def handle_unauthorized():
+    st.session_state['logged_in']=False
+    st.session_state['access_token']=None
+    st.session_state['user_name']=""; st.session_state['user_id']=None
+    st.session_state['selected_batch_id']=None
+    st.session_state['selected_batch_name']="All Data"
+    st.session_state['auth_message']="Your session expired or was not authorized. Please sign in again."
+    st.rerun()
 
 def get_batch_reviews(bid):
     return api(f"/batches/{bid}/reviews") or []
@@ -580,6 +599,9 @@ def sdiv(label):
 #  AUTH
 # ═══════════════════════════════════════════════════════════
 def show_auth():
+    auth_message=st.session_state.pop('auth_message','')
+    if auth_message:
+        st.warning(auth_message)
     st.markdown("""
     <div style="text-align:center;padding:3rem 0 2rem;">
         <div style="font-size:4rem;margin-bottom:14px;filter:drop-shadow(0 0 30px rgba(124,58,237,0.5));">🧠</div>
@@ -611,7 +633,13 @@ def show_auth():
                     try:
                         r=requests.post(f"{API_URL}/login",json={"email":em,"password":pw})
                         if r.status_code==200:
-                            d=r.json(); st.session_state.update({'logged_in':True,'user_name':d['name'],'user_id':d['user_id']})
+                            d=r.json(); st.session_state.update({
+                                'logged_in':True,
+                                'user_name':d['name'],
+                                'user_id':d['user_id'],
+                                'access_token':d['access_token'],
+                                'chat_messages':[]
+                            })
                             st.success(f"Welcome, {d['name']}! 🎉"); time.sleep(0.6); st.rerun()
                         else: st.error("❌ Invalid credentials.")
                     except Exception as e: st.error(f"Error: {e}")
@@ -658,7 +686,8 @@ def show_main():
 
         menu=st.radio("",["🚀  Dashboard","🔎  Single Analysis","📂  Batch Processing",
             "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
-            "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings"],
+            "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
+            "💬  AI Chatbot","🧠  Dataset Intelligence"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -676,8 +705,9 @@ def show_main():
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
         if st.button("🚪 Sign Out",use_container_width=True):
-            for k in ['logged_in','user_name','user_id','selected_batch_id']:
+            for k in ['logged_in','user_name','user_id','access_token','selected_batch_id']:
                 st.session_state[k]=False if k=='logged_in' else (None if k!='user_name' else "")
+            st.session_state['chat_messages']=[]
             st.rerun()
 
     # ══════════════════════════════════════════
@@ -749,7 +779,8 @@ def show_main():
                 p_text,lang=preprocess(review)
                 with st.spinner("Running sentiment engine…"):
                     try:
-                        r=requests.post(f"{API_URL}/analyze",json={"text":p_text,"model_name":model,"category":cat,"product_name":pn})
+                        r=requests.post(f"{API_URL}/analyze",json={"text":p_text,"model_name":model,"category":cat,"product_name":pn},headers=auth_headers())
+                        if r.status_code==401: handle_unauthorized()
                         if r.status_code==200:
                             d=r.json(); sent,pol,conf=d['sentiment'],d['polarity'],d['confidence']
                         else: sent,pol,conf="Error",0,0
@@ -834,7 +865,8 @@ def show_main():
                 pl=df['product'].astype(str).tolist() if 'product' in df.columns else []
                 with st.spinner(f"Analyzing {len(rl):,} reviews…"):
                     try:
-                        r=requests.post(f"{API_URL}/batch",json={"reviews":rl,"model_name":model,"filename":uf.name,"category":cat,"products":pl})
+                        r=requests.post(f"{API_URL}/batch",json={"reviews":rl,"model_name":model,"filename":uf.name,"category":cat,"products":pl},headers=auth_headers())
+                        if r.status_code==401: handle_unauthorized()
                         if r.status_code==200:
                             d=r.json(); rdf=pd.DataFrame(d["results"]); bid=d['batch_id']
                             st.success(f"✅ Batch #{bid} complete — {len(rdf):,} reviews analyzed")
@@ -894,7 +926,8 @@ def show_main():
             else:
                 with st.spinner("🔄 Scraping reviews… this may take 30–60 seconds…"):
                     try:
-                        r=requests.post(f"{API_URL}/scrape-and-analyze",json={"url":url,"max_pages":pages,"model_name":model,"category":sc_cat},timeout=90)
+                        r=requests.post(f"{API_URL}/scrape-and-analyze",json={"url":url,"max_pages":pages,"model_name":model,"category":sc_cat},timeout=90,headers=auth_headers())
+                        if r.status_code==401: handle_unauthorized()
                         if r.status_code==200:
                             d=r.json(); rdf=pd.DataFrame(d["results"]); bid=d["batch_id"]; plat=d["platform"].upper()
                             st.success(f"✅ Scraped **{d['total']}** reviews from **{plat}** | Batch #{bid}")
@@ -981,7 +1014,8 @@ def show_main():
                 with bc2:
                     if st.button("🗑️ Del",key=f"d{b['batch_id']}"):
                         try:
-                            r=requests.delete(f"{API_URL}/batches/{b['batch_id']}")
+                            r=requests.delete(f"{API_URL}/batches/{b['batch_id']}",headers=auth_headers())
+                            if r.status_code==401: handle_unauthorized()
                             if r.status_code==200:
                                 if st.session_state['selected_batch_id']==b['batch_id']:
                                     st.session_state['selected_batch_id']=None; st.session_state['selected_batch_name']="All Data"
@@ -1478,7 +1512,8 @@ def show_main():
             st.markdown('<div class="dz-orange"><div style="font-weight:600;color:#f97316;margin-bottom:3px;">🔎 Clear Single Reviews</div><div style="font-size:0.8rem;color:#9a3412;">Removes only single-review entries. Batch data is kept.</div></div>',unsafe_allow_html=True)
             if st.button("🗑️ Clear Single History",use_container_width=True):
                 try:
-                    r=requests.delete(f"{API_URL}/history/singles")
+                    r=requests.delete(f"{API_URL}/history/singles",headers=auth_headers())
+                    if r.status_code==401: handle_unauthorized()
                     if r.status_code==200: st.success("✅ Cleared!"); time.sleep(0.6); st.rerun()
                     else: st.error("Failed.")
                 except Exception as e: st.error(f"Error: {e}")
@@ -1486,7 +1521,8 @@ def show_main():
             st.markdown('<div class="dz-red"><div style="font-weight:600;color:#ef4444;margin-bottom:3px;">💣 Wipe All Data</div><div style="font-size:0.8rem;color:#991b1b;">Permanently deletes ALL records. Cannot be undone.</div></div>',unsafe_allow_html=True)
             if st.button("💣 Wipe All History",use_container_width=True):
                 try:
-                    r=requests.delete(f"{API_URL}/history/clear")
+                    r=requests.delete(f"{API_URL}/history/clear",headers=auth_headers())
+                    if r.status_code==401: handle_unauthorized()
                     if r.status_code==200:
                         st.success("✅ All wiped!"); st.session_state['selected_batch_id']=None
                         time.sleep(0.6); st.rerun()
@@ -1534,6 +1570,128 @@ def show_main():
                 </div>
             </div>
         </div>""",unsafe_allow_html=True)
+
+    elif "AI Chatbot" in menu:
+        phdr("💬","ReviewSense AI Chatbot","Ask questions about your review data")
+        for item in st.session_state['chat_messages']:
+            with st.chat_message(item['role']):
+                st.markdown(item['content'])
+
+        message=st.chat_input("Ask about your customer reviews…")
+        if message:
+            previous_messages=st.session_state['chat_messages'][-10:]
+            st.session_state['chat_messages'].append({"role":"user","content":message})
+            with st.chat_message("user"):
+                st.markdown(message)
+            try:
+                response=requests.post(
+                    f"{API_URL}/chat",
+                    json={
+                        "message":message,
+                        "history":previous_messages,
+                        "batch_id":st.session_state['selected_batch_id'],
+                    },
+                    headers=auth_headers(),
+                    timeout=35,
+                )
+                if response.status_code==401:
+                    handle_unauthorized()
+                elif response.status_code==503:
+                    st.warning("AI is not configured. Add LLM_API_KEY to backend/.env.")
+                elif response.status_code==200:
+                    answer=response.json().get("answer","")
+                    st.session_state['chat_messages'].append({"role":"assistant","content":answer})
+                    st.rerun()
+                else:
+                    st.warning("The chatbot is temporarily unavailable.")
+            except requests.RequestException:
+                st.warning("Could not reach the chatbot service. Please try again.")
+
+    elif "Dataset Intelligence" in menu:
+        phdr("🧠","Dataset Intelligence","Review data quality in your own review dataset")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Dataset to inspect",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Analyze dataset",use_container_width=False):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/dataset-intelligence",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["dataset_intelligence_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Dataset analysis is temporarily unavailable.")
+
+                saved_result=st.session_state.get("dataset_intelligence_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    stats=result["stats"]
+                    sdiv("DATA QUALITY OVERVIEW")
+                    c1,c2,c3,c4=st.columns(4)
+                    c1.metric("Total reviews",stats["total_reviews"])
+                    c2.metric("Average length",f'{stats["average_review_length"]} chars')
+                    c3.metric("Longest review",f'{stats["longest_review_length"]} chars')
+                    c4.metric("Empty or short",stats["empty_or_short_text"])
+
+                    c1,c2,c3=st.columns(3)
+                    c1.metric("Duplicate text",stats["duplicate_text"])
+                    c2.metric("Non-ASCII reviews",stats["non_ascii_reviews"])
+                    c3.metric("Date range",(
+                        f'{stats["first_review_date"] or "N/A"} – '
+                        f'{stats["last_review_date"] or "N/A"}'
+                    ))
+
+                    sdiv("SENTIMENT BALANCE")
+                    sentiment=stats["sentiment_balance"]
+                    sentiment_rows=[
+                        {
+                            "Sentiment":label.title(),
+                            "Count":sentiment[label]["count"],
+                            "Percent":f'{sentiment[label]["percent"]}%',
+                        }
+                        for label in ("positive","neutral","negative","unlabeled")
+                    ]
+                    st.bar_chart({
+                        label.title():sentiment[label]["count"]
+                        for label in ("positive","neutral","negative","unlabeled")
+                    })
+                    st.dataframe(pd.DataFrame(sentiment_rows),use_container_width=True)
+
+                    sdiv("PER-BATCH BREAKDOWN")
+                    if stats["per_batch"]:
+                        st.dataframe(pd.DataFrame(stats["per_batch"]),use_container_width=True)
+                    else:
+                        st.info("No batch reviews are available in this dataset.")
+
+                    sdiv("AI DATA QUALITY SUMMARY")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    elif result["ai_error"]:
+                        st.info(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the dataset intelligence service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:

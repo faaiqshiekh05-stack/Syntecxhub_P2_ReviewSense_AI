@@ -8,3 +8,4 @@ pydantic
 bcrypt
 beautifulsoup4
 requests
+PyJWT
