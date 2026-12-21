@@ -118,7 +118,7 @@ sentimental_analyzer_app/
 | `backend/models.py` | Defines `User`, `Batch`, `Review`, and `SentimentResult` SQLAlchemy models and relationships. |
 | `backend/auth.py` | Defines Passlib password-hash and password-verification helpers. It is not used by `main.py`, which calls bcrypt directly. |
 | `backend/security.py` | Loads JWT settings, creates access tokens, and resolves authenticated users from bearer tokens. Import fails clearly if `SECRET_KEY` is missing. |
-| `backend/ai_service.py` | Shared OpenAI-compatible chat-completions adapter. Reads provider settings from `.env`, uses a 30-second timeout, and raises `AIUnavailable` instead of fabricating an answer. |
+| `backend/ai_service.py` | Shared OpenAI-compatible chat-completions adapter. Reads provider settings from `.env`, uses a 60-second timeout, retries HTTP 429/5xx responses twice with bounded waits, and raises clear `AIUnavailable` messages without exposing credentials. |
 | `backend/scraper.py` | Detects platforms, extracts product names and reviews, applies retries and user-agent rotation, and dispatches to Daraz, Amazon, generic, or category-page scraping paths. |
 | `backend/migrate_data.py` | Imports records from `backend/data/history_log.json` into MySQL after finding the legacy admin user. |
 | `backend/create_test_user.py` | Creates the local `admin@reviewsense.ai` test account with a fixed development password. |
@@ -343,7 +343,7 @@ These settings are held in Streamlit session state and are not persisted across 
 
 ### 4.13 AI Chatbot
 
-The chatbot uses Streamlit chat widgets and sends the current message, recent conversation, optional active batch ID, and JWT bearer token to `POST /chat`. The backend retrieves only the authenticated user's reviews, uses at most 50 keyword-matched reviews (or the newest 50 if none match), and returns an answer plus the number of reviews used. Chat messages are session-local and cleared on logout. If no provider key is configured, the UI shows an explicit warning rather than fabricated output.
+The chatbot uses Streamlit chat widgets and sends the current message, recent conversation, optional active batch ID, and JWT bearer token to `POST /chat`. The backend retrieves only the authenticated user's reviews, uses at most 20 keyword-matched reviews (or the newest 20 if none match), and truncates each review excerpt to 300 characters before prompting the AI. It returns an answer plus the number of reviews used. Chat messages are session-local and cleared on logout. If the provider is unavailable, the route returns HTTP 502 with the safe `AIUnavailable` reason; no provider credentials are included.
 
 ### 4.14 Dataset Intelligence
 
@@ -885,8 +885,9 @@ The repository includes SQLite-backed pytest tests that do not require MySQL:
 - `backend/tests/test_customer_journey.py`: covers stage mapping, sentiment counts, unclassified reviews, evidence provenance, batch ownership, optional AI behavior, and missing date columns.
 - `backend/tests/test_innovation.py`: covers negative-only pain points, keyword cleanup, quote provenance, sample-size separation, user isolation, and mocked/failing ideas.
 - `backend/tests/test_model_performance.py`: covers caller-scoped dataset facts, absent labelled-set behavior, hand-checked evaluation metrics, batch ownership, missing LLM configuration, and LLM failures.
+- `backend/tests/test_ai_service.py`: covers retries and bounded `Retry-After`, provider error mapping, timeout handling, and cause chaining.
 
-The latest recorded run of `python -m pytest -q` completed with 61 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
+The latest recorded run of `python -m pytest -q` completed with 78 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
 
 Other test-like scripts include:
 

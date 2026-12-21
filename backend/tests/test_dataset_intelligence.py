@@ -260,3 +260,27 @@ def test_dataset_intelligence_llm_failure_keeps_stats_and_returns_short_error(
     assert body["stats"]["total_reviews"] == 1
     assert body["ai_summary"] is None
     assert body["ai_error"] == "The AI summary is temporarily unavailable."
+
+
+def test_dataset_intelligence_exposes_ai_unavailable_message(
+    client, db_engine, monkeypatch
+):
+    user_id, headers = register_and_login(client, "User A", "a@example.com")
+    add_single_review(db_engine, user_id, "A sufficiently long review.", "Neutral")
+    monkeypatch.setattr(ai_service, "LLM_API_KEY", "test-key")
+    llm_mock = Mock(
+        side_effect=ai_service.AIUnavailable(
+            "The AI service is rate limited. Wait a minute and try again."
+        )
+    )
+    monkeypatch.setattr(ai_service, "ask_llm", llm_mock)
+
+    response = client.get("/dataset-intelligence", headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["total_reviews"] == 1
+    assert body["ai_summary"] is None
+    assert body["ai_error"] == (
+        "The AI service is rate limited. Wait a minute and try again."
+    )

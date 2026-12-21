@@ -685,6 +685,9 @@ def dataset_intelligence(
     try:
         ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
         ai_error = None
+    except ai_service.AIUnavailable as exc:
+        ai_summary = None
+        ai_error = str(exc)
     except Exception:
         ai_summary = None
         ai_error = "The AI summary is temporarily unavailable."
@@ -849,6 +852,8 @@ def get_report_summary(
         )
         try:
             ai_report = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The AI report is temporarily unavailable."
 
@@ -1037,6 +1042,8 @@ def get_voice_of_customer(
         )
         try:
             ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The Voice of Customer summary is temporarily unavailable."
 
@@ -1235,6 +1242,8 @@ def get_product_quality(
         )
         try:
             ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The product quality summary is temporarily unavailable."
 
@@ -1486,6 +1495,8 @@ def get_customer_journey(
         )
         try:
             ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The customer journey summary is temporarily unavailable."
 
@@ -1719,6 +1730,8 @@ def get_innovation_suggestions(
         )
         try:
             ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The innovation suggestions are temporarily unavailable."
 
@@ -1882,6 +1895,8 @@ def get_model_performance(
         )
         try:
             ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except ai_service.AIUnavailable as exc:
+            ai_error = str(exc)
         except Exception:
             ai_error = "The model performance summary is temporarily unavailable."
 
@@ -1934,7 +1949,7 @@ def chat(
             for keyword in keywords
         )
     ]
-    selected_reviews = (matching_reviews or reviews)[:50]
+    selected_reviews = (matching_reviews or reviews)[:20]
 
     if not selected_reviews:
         return {"answer": "No reviews found. Analyze some reviews first.", "used_reviews": 0}
@@ -1949,7 +1964,7 @@ def chat(
     for review in selected_reviews:
         sentiment = review.sentiment_results[0] if review.sentiment_results else None
         review_data.append({
-            "review": review.review_text,
+            "review": review.review_text[:300],
             "product": review.product_name,
             "category": review.category,
             "sentiment": sentiment.sentiment_label if sentiment else None,
@@ -1976,8 +1991,8 @@ def chat(
 
     try:
         answer = ai_service.ask_llm(system_prompt, user_prompt)
-    except ai_service.AIUnavailable:
-        raise HTTPException(status_code=502, detail="The AI service is temporarily unavailable.")
+    except ai_service.AIUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
     except Exception:
         raise HTTPException(status_code=502, detail="The AI service is temporarily unavailable.")
 

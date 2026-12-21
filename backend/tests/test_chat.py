@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 from unittest.mock import Mock
@@ -190,3 +191,27 @@ def test_chat_without_reviews_does_not_call_llm(client, monkeypatch):
         "used_reviews": 0,
     }
     llm_mock.assert_not_called()
+
+
+def test_chat_limits_review_count_and_text_size(client, monkeypatch):
+    headers = register_and_login(client, "User A", "a@example.com")
+    for index in range(25):
+        review_text = f"Battery review {index} " + ("x" * 350)
+        assert add_review(client, headers, review_text).status_code == 200
+    configure_mock_llm(monkeypatch)
+
+    response = client.post(
+        "/chat",
+        headers=headers,
+        json={"message": "battery"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["used_reviews"] == 20
+    _, user_prompt = ai_service.ask_llm.call_args.args
+    serialized_reviews = user_prompt.split("<reviews>\n", 1)[1].split(
+        "\n</reviews>", 1
+    )[0]
+    sent_reviews = json.loads(serialized_reviews)
+    assert len(sent_reviews) == 20
+    assert all(len(review["review"]) == 300 for review in sent_reviews)
