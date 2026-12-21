@@ -592,6 +592,63 @@ def phdr(icon,title,sub):
         </div>
     </div>""",unsafe_allow_html=True)
 
+def bi_report_markdown(report,ai_report,generated_at,ai_error=None):
+    def cell(value):
+        return str(value).replace("|","\\|").replace("\r"," ").replace("\n"," ")
+
+    period=report["period"]
+    lines=[
+        "# Automated Business Intelligence Report",
+        "",
+        f"Generated: {generated_at}",
+        "",
+        "## Overview",
+        f"- Period: {period['first_review_date'] or 'not enough data'} to {period['last_review_date'] or 'not enough data'}",
+        f"- Total reviews: {report['total_reviews']}",
+        f"- Total batches: {report['total_batches']}",
+        f"- Average rating: {report['average_rating'] if report['average_rating'] is not None else 'not enough data'}",
+        f"- Reviews with rating: {report['reviews_with_rating']}",
+        "",
+        "## Sentiment",
+        "| Sentiment | Count | Percent |",
+        "|---|---:|---:|",
+    ]
+    for label,values in report["sentiment_breakdown"].items():
+        lines.append(f"| {cell(label.title())} | {values['count']} | {values['percent']}% |")
+
+    lines.extend([
+        "",
+        "## Products",
+        "| Product | Reviews | Positive | Neutral | Negative | Unlabeled | Low sample |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ])
+    for product in report["top_products"]:
+        percentages=product["sentiment_percent"]
+        lines.append(
+            f"| {cell(product['product_name'])} | {product['review_count']} | "
+            f"{percentages['positive']}% | {percentages['neutral']}% | "
+            f"{percentages['negative']}% | {percentages['unlabeled']}% | "
+            f"{'Yes' if product['low_sample'] else 'No'} |"
+        )
+
+    lines.extend(["", "## Aspects"])
+    if report["aspects"]:
+        lines.append("| Aspect | Count |")
+        lines.append("|---|---:|")
+        for aspect in report["aspects"]:
+            lines.append(f"| {cell(aspect['aspect'])} | {aspect['count']} |")
+    else:
+        lines.append(report["aspect_note"])
+
+    lines.extend(["", "## AI Report"])
+    if ai_report:
+        lines.append(ai_report)
+    elif ai_error:
+        lines.append(f"AI report unavailable: {cell(ai_error)}")
+    else:
+        lines.append("not enough data")
+    return "\n".join(lines)+"\n"
+
 def sdiv(label):
     st.markdown(f'<div class="sdiv"><div class="sdiv-line"></div><div class="sdiv-label">{label}</div><div class="sdiv-line" style="background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3));"></div></div>',unsafe_allow_html=True)
 
@@ -687,7 +744,7 @@ def show_main():
         menu=st.radio("",["🚀  Dashboard","🔎  Single Analysis","📂  Batch Processing",
             "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
-            "💬  AI Chatbot","🧠  Dataset Intelligence"],
+            "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -1692,6 +1749,118 @@ def show_main():
                         st.info(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the dataset intelligence service. Please try again.")
+
+    elif "BI Reports" in menu:
+        phdr("📊","Business Intelligence Reports","Turn your review metrics into a concise written report")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Dataset to report on",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Generate BI report"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/reports/summary",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["bi_report_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("The BI report is temporarily unavailable.")
+
+                saved_result=st.session_state.get("bi_report_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    report=result["report"]
+                    sdiv("REPORT OVERVIEW")
+                    c1,c2,c3,c4=st.columns(4)
+                    c1.metric("Total reviews",report["total_reviews"])
+                    c2.metric("Total batches",report["total_batches"])
+                    c3.metric(
+                        "Average rating",
+                        report["average_rating"] if report["average_rating"] is not None else "Not enough data",
+                    )
+                    c4.metric("Reviews with rating",report["reviews_with_rating"])
+                    period=report["period"]
+                    st.caption(
+                        f"Report period: {period['first_review_date'] or 'not enough data'} "
+                        f"to {period['last_review_date'] or 'not enough data'}"
+                    )
+
+                    sdiv("SENTIMENT")
+                    sentiment_rows=[
+                        {
+                            "Sentiment":label.title(),
+                            "Count":values["count"],
+                            "Percent":f'{values["percent"]}%',
+                        }
+                        for label,values in report["sentiment_breakdown"].items()
+                    ]
+                    st.dataframe(pd.DataFrame(sentiment_rows),use_container_width=True)
+
+                    sdiv("TOP PRODUCTS")
+                    if report["top_products"]:
+                        product_rows=[
+                            {
+                                "Product":product["product_name"],
+                                "Reviews":product["review_count"],
+                                "Positive %":product["sentiment_percent"]["positive"],
+                                "Neutral %":product["sentiment_percent"]["neutral"],
+                                "Negative %":product["sentiment_percent"]["negative"],
+                                "Unlabeled %":product["sentiment_percent"]["unlabeled"],
+                                "Low sample":product["low_sample"],
+                            }
+                            for product in report["top_products"]
+                        ]
+                        st.dataframe(pd.DataFrame(product_rows),use_container_width=True)
+                    else:
+                        st.info("not enough data")
+
+                    sdiv("ASPECTS")
+                    if report["aspects"]:
+                        st.dataframe(pd.DataFrame(report["aspects"]),use_container_width=True)
+                    else:
+                        st.info(report["aspect_note"])
+
+                    sdiv("AI REPORT")
+                    if result["ai_report"]:
+                        st.markdown(result["ai_report"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+
+                    markdown_report=bi_report_markdown(
+                        report,
+                        result["ai_report"],
+                        result["generated_at"],
+                        result["ai_error"],
+                    )
+                    st.download_button(
+                        "Download report (.md)",
+                        data=markdown_report,
+                        file_name="business_intelligence_report.md",
+                        mime="text/markdown",
+                    )
+        except requests.RequestException:
+            st.warning("Could not reach the BI reports service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:

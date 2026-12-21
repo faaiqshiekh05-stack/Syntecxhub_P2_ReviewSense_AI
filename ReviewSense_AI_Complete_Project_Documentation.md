@@ -10,7 +10,7 @@
 
 ## 1. Project Overview
 
-ReviewSense AI is a full-stack Python application for collecting and analyzing customer feedback about e-commerce products. It combines a Streamlit web interface, a FastAPI REST backend, MySQL storage, TextBlob sentiment analysis, web scraping, and basic in-browser business intelligence.
+ReviewSense AI is a full-stack Python application for collecting and analyzing customer feedback about e-commerce products. It combines a Streamlit web interface, a FastAPI REST backend, MySQL storage, TextBlob sentiment analysis, web scraping, dataset quality metrics, and AI-assisted business intelligence reports.
 
 ### 1.1 Purpose
 
@@ -113,7 +113,7 @@ sentimental_analyzer_app/
 
 | File | Responsibility |
 |---|---|
-| `backend/main.py` | Creates the FastAPI application, Pydantic request models, TextBlob sentiment service, authentication routes, dashboard metrics, analysis routes, batch routes, history routes, and scraper route. |
+| `backend/main.py` | Creates the FastAPI application, Pydantic request models, TextBlob sentiment service, authentication routes, dashboard metrics, analysis routes, batch routes, history routes, dataset intelligence, BI reports, and scraper route. |
 | `backend/database.py` | Loads environment variables and creates the SQLAlchemy MySQL engine and database session factory. |
 | `backend/models.py` | Defines `User`, `Batch`, `Review`, and `SentimentResult` SQLAlchemy models and relationships. |
 | `backend/auth.py` | Defines Passlib password-hash and password-verification helpers. It is not used by `main.py`, which calls bcrypt directly. |
@@ -204,6 +204,8 @@ The main sidebar provides:
 9. History
 10. Settings
 11. AI Chatbot
+12. Dataset Intelligence
+13. BI Reports
 
 The sidebar also provides the model label selector, active-batch filter controls, and sign-out. The chatbot retains messages in Streamlit session state for the current login and clears them on logout.
 
@@ -338,6 +340,14 @@ These settings are held in Streamlit session state and are not persisted across 
 
 The chatbot uses Streamlit chat widgets and sends the current message, recent conversation, optional active batch ID, and JWT bearer token to `POST /chat`. The backend retrieves only the authenticated user's reviews, uses at most 50 keyword-matched reviews (or the newest 50 if none match), and returns an answer plus the number of reviews used. Chat messages are session-local and cleared on logout. If no provider key is configured, the UI shows an explicit warning rather than fabricated output.
 
+### 4.14 Dataset Intelligence
+
+The page lets the user inspect all of their reviews or one owned batch. `GET /dataset-intelligence` computes review counts, date range, text-quality signals, sentiment balance, review lengths, and per-batch counts from the authenticated user's records. The AI summary is based on aggregate statistics only; if the LLM key is unavailable, the deterministic statistics remain available.
+
+### 4.15 BI Reports
+
+The page lets the user generate a written report for all of their reviews or one owned batch and download the report as Markdown. `GET /reports/summary` computes sentiment percentages and the five most-reviewed products, marking products with fewer than five reviews as low-sample. The current schema has no persisted rating column or aspect-data table, so rating is reported as unavailable unless a real `rating` column with numeric values exists; aspects are reported as unavailable. The LLM receives aggregated report values, not raw review rows, and its report is optional when no key is configured.
+
 ---
 
 ## 5. Backend Architecture
@@ -406,6 +416,8 @@ There is no password-length or email-format policy enforced by Pydantic beyond p
 | POST | `/register` | name, email, password, contact_number | user_id, name, message | Creates user |
 | POST | `/login` | email, password | access_token, token_type, user_id, name, email | None |
 | GET | `/dashboard/metrics` | optional `batch_id` | totals, polarity, sentiment counts, single/batch counts, seven-day daily data | None |
+| GET | `/dataset-intelligence` | optional `batch_id` | user-scoped data-quality statistics and optional AI summary | None |
+| GET | `/reports/summary` | optional `batch_id` | user-scoped report statistics and optional AI report | None |
 | POST | `/analyze` | text, model_name, category, product_name | sentiment, polarity, confidence | Creates review and one sentiment result |
 | POST | `/batch` | reviews, model_name, filename, category, products | batch_id and per-review results | Creates batch, reviews, and sentiment results |
 | GET | `/batches` | none | batch metadata and sentiment breakdown | None |
@@ -417,7 +429,7 @@ There is no password-length or email-format policy enforced by Pydantic beyond p
 | POST | `/chat` | message, optional history, optional batch_id | answer, used_reviews | None |
 | POST | `/scrape-and-analyze` | url, max_pages, model_name, category | batch_id, platform, total, results | Creates batch, reviews, and sentiment results |
 
-All routes except registration and login require a bearer token. The chatbot's shared adapter calls an OpenAI-compatible chat-completions endpoint only when `LLM_API_KEY` is configured; `LLM_PROVIDER`, `LLM_MODEL`, and optional `LLM_BASE_URL` are read from `backend/.env`. Frontend translation calls Google Translate through `deep_translator`. Web scraping uses live third-party websites. FPDF operates locally.
+All routes except registration and login require a bearer token. The chatbot, dataset summary, and BI report share an OpenAI-compatible adapter; the two reports still return deterministic statistics when `LLM_API_KEY` is not configured. `LLM_PROVIDER`, `LLM_MODEL`, and optional `LLM_BASE_URL` are read from `backend/.env`. Frontend translation calls Google Translate through `deep_translator`. Web scraping uses live third-party websites. FPDF operates locally.
 
 ---
 
@@ -707,6 +719,8 @@ No product data is changed by these calculations.
 | Implemented | CSV export | Batch/history exports |
 | Implemented | Authentication | JWT bearer login and protected, user-scoped API routes |
 | Implemented | AI Chatbot | Review-grounded chat with configurable OpenAI-compatible adapter; requires an LLM key |
+| Implemented | Dataset Intelligence | User-scoped deterministic data-quality metrics with an optional statistics-only AI summary |
+| Implemented | Automated BI Reports | User-scoped sentiment and product aggregates, optional AI report, Markdown download |
 | Partially implemented | Token lifecycle | No refresh or revocation mechanism |
 | Partially implemented | Multi-language support | Single-review translation only |
 | Partially implemented | Scraping platform support | Daraz and Amazon more developed; generic HTML varies widely |
@@ -830,8 +844,10 @@ The repository includes SQLite-backed pytest tests that do not require MySQL:
 
 - `backend/tests/test_auth.py`: covers registration/login tokens, protected-route access, user-scoped creation and deletion, and history clearing.
 - `backend/tests/test_chat.py`: covers chatbot authentication, unconfigured AI, mocked answers, review isolation, foreign batch rejection, and no-review behavior.
+- `backend/tests/test_dataset_intelligence.py`: covers data-quality metrics, batch scoping, user isolation, missing LLM configuration, and mocked/failing summaries.
+- `backend/tests/test_reports.py`: covers report aggregates, rating availability, low-sample products, user isolation, missing LLM configuration, and mocked/failing reports.
 
-The latest recorded run of `python -m pytest -q` completed with 22 passed and 45 warnings.
+The latest recorded run of `python -m pytest -q` completed with 34 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
 
 Other test-like scripts include:
 
