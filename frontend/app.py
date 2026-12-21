@@ -745,7 +745,8 @@ def show_main():
             "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
             "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
-            "🗣️  Voice of Customer","🔎  Product Quality Inspector"],
+            "🗣️  Voice of Customer","🔎  Product Quality Inspector",
+            "🧭  Customer Journey"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -2043,6 +2044,97 @@ def show_main():
                         st.warning(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the Product Quality service. Please try again.")
+
+    elif "Customer Journey" in menu:
+        phdr("🧭","Customer Journey","Map real customer feedback across the buying experience")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Reviews to map",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Analyze customer journey"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/customer-journey",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["customer_journey_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Customer journey analysis is temporarily unavailable.")
+
+                saved_result=st.session_state.get("customer_journey_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    journey=result["journey"]
+                    c1,c2,c3=st.columns(3)
+                    c1.metric("Total reviews",journey["total_reviews"])
+                    c2.metric("Classified reviews",journey["classified_reviews"])
+                    c3.metric("Unclassified reviews",journey["unclassified_reviews"])
+                    date_range=journey["date_range"]
+                    if date_range:
+                        st.caption(
+                            f'Review period: {date_range["first"]} to {date_range["last"]}'
+                        )
+                    else:
+                        st.caption("Review date range unavailable.")
+
+                    sdiv("CUSTOMER JOURNEY STAGES")
+                    stage_rows=[
+                        {
+                            "Stage":stage["stage"].title(),
+                            "Review count":stage["review_count"],
+                            "Negative percent":f'{stage["negative_percent"]}%',
+                        }
+                        for stage in journey["stages"]
+                    ]
+                    st.dataframe(pd.DataFrame(stage_rows),use_container_width=True)
+                    for stage in journey["stages"]:
+                        with st.expander(
+                            f'{stage["stage"].title()} · {stage["review_count"]} reviews'
+                        ):
+                            st.caption(
+                                f'Positive {stage["positive_count"]} · '
+                                f'Negative {stage["negative_count"]} · '
+                                f'Neutral {stage["neutral_count"]} · '
+                                f'Unlabeled {stage["unlabeled_count"]} · '
+                                f'Negative {stage["negative_percent"]}%'
+                            )
+                            st.markdown("**Keywords used**")
+                            st.write(", ".join(stage["keywords"]))
+                            st.markdown("**Real review evidence**")
+                            if stage["evidence"]:
+                                for quote in stage["evidence"]:
+                                    st.write(f"“{quote}”")
+                            else:
+                                st.info("No review evidence for this stage.")
+
+                    sdiv("AI JOURNEY SUMMARY")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the Customer Journey service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:
