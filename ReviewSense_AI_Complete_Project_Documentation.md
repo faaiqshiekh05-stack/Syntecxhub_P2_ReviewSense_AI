@@ -209,6 +209,7 @@ The main sidebar provides:
 14. Voice of Customer
 15. Product Quality Inspector
 16. Customer Journey
+17. Innovation Suggestions
 
 The sidebar also provides the model label selector, active-batch filter controls, and sign-out. The chatbot retains messages in Streamlit session state for the current login and clears them on logout.
 
@@ -363,6 +364,10 @@ The page groups the authenticated user's reviews by product and displays sentime
 
 The page maps the authenticated user's review text to discovery, purchase, delivery, use, and support stages using fixed keyword lists. A review may count in multiple stages; unmatched reviews are kept in an unclassified count. `GET /customer-journey` returns stored sentiment counts, stage keywords, up to three real excerpts per stage, and a date range only when the reviews table has usable date values. The optional AI summary receives stage aggregates, keyword lists, and marked untrusted excerpts.
 
+### 4.19 Innovation Suggestions
+
+The page derives pain points from frequent words in the authenticated user's negative reviews, shows real excerpts, and separates weak products with at least five reviews from products with low samples. `GET /innovation-suggestions` computes all counts and rankings deterministically; the optional LLM receives only pain-point counts, real marked quotes, and sufficiently sampled weak products to propose grounded improvement ideas.
+
 ---
 
 ## 5. Backend Architecture
@@ -436,6 +441,7 @@ There is no password-length or email-format policy enforced by Pydantic beyond p
 | GET | `/voice-of-customer` | optional `batch_id` | user-scoped themes, real quotes, and optional AI summary | None |
 | GET | `/product-quality` | optional `batch_id` | user-scoped product sentiment, negative defect terms, evidence, optional AI summary | None |
 | GET | `/customer-journey` | optional `batch_id` | user-scoped journey-stage counts, keywords, evidence, optional AI summary | None |
+| GET | `/innovation-suggestions` | optional `batch_id` | user-scoped negative pain points, product weakness, evidence, optional AI ideas | None |
 | POST | `/analyze` | text, model_name, category, product_name | sentiment, polarity, confidence | Creates review and one sentiment result |
 | POST | `/batch` | reviews, model_name, filename, category, products | batch_id and per-review results | Creates batch, reviews, and sentiment results |
 | GET | `/batches` | none | batch metadata and sentiment breakdown | None |
@@ -742,6 +748,7 @@ No product data is changed by these calculations.
 | Implemented | Voice of Customer | User-scoped frequent themes, stored-sentiment counts, real review excerpts, optional AI actions |
 | Implemented | Product Quality Inspector | User-scoped product findings, negative-review word frequencies, real evidence excerpts, optional AI summary |
 | Implemented | Customer Journey | User-scoped stage counts, keyword traceability, real evidence, optional AI summary |
+| Implemented | Innovation Suggestions | User-scoped negative pain points, weak-product ranking, real quotes, optional grounded ideas |
 | Partially implemented | Token lifecycle | No refresh or revocation mechanism |
 | Partially implemented | Multi-language support | Single-review translation only |
 | Partially implemented | Scraping platform support | Daraz and Amazon more developed; generic HTML varies widely |
@@ -870,8 +877,9 @@ The repository includes SQLite-backed pytest tests that do not require MySQL:
 - `backend/tests/test_voice_of_customer.py`: covers theme counts, real quote provenance, user isolation, missing LLM configuration, and mocked/failing summaries.
 - `backend/tests/test_product_quality.py`: covers per-product sentiment, negative-only defect terms, real evidence, sample-size flags, user isolation, and mocked/failing summaries.
 - `backend/tests/test_customer_journey.py`: covers stage mapping, sentiment counts, unclassified reviews, evidence provenance, batch ownership, optional AI behavior, and missing date columns.
+- `backend/tests/test_innovation.py`: covers negative-only pain points, keyword cleanup, quote provenance, sample-size separation, user isolation, and mocked/failing ideas.
 
-The latest recorded run of `python -m pytest -q` completed with 55 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
+The latest recorded run of `python -m pytest -q` completed with 61 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
 
 Other test-like scripts include:
 

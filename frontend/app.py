@@ -746,7 +746,7 @@ def show_main():
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
             "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
             "🗣️  Voice of Customer","🔎  Product Quality Inspector",
-            "🧭  Customer Journey"],
+            "🧭  Customer Journey","💡  Innovation Suggestions"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -2135,6 +2135,98 @@ def show_main():
                         st.warning(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the Customer Journey service. Please try again.")
+
+    elif "Innovation Suggestions" in menu:
+        phdr("💡","Innovation Suggestions","Turn customer complaints into grounded product ideas")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Reviews to analyze",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Generate innovation ideas"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/innovation-suggestions",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["innovation_suggestions_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Innovation suggestions are temporarily unavailable.")
+
+                saved_result=st.session_state.get("innovation_suggestions_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    suggestions=result["suggestions"]
+                    c1,c2,c3=st.columns(3)
+                    c1.metric("Total reviews",suggestions["total_reviews"])
+                    c2.metric("Negative reviews",suggestions["negative_reviews"])
+                    c3.metric("Reviews with text",suggestions["reviews_with_text"])
+
+                    sdiv("TOP PAIN POINTS")
+                    pain_rows=[
+                        {
+                            "Pain point":point["pain_point"],
+                            "Reviews mentioning it":point["review_count"],
+                            "Negative percent":f'{point["negative_percent_within_pain_point"]}%',
+                        }
+                        for point in suggestions["pain_points"]
+                    ]
+                    if pain_rows:
+                        st.dataframe(pd.DataFrame(pain_rows),use_container_width=True)
+                        for point in suggestions["pain_points"]:
+                            with st.expander(
+                                f'{point["pain_point"].title()} · '
+                                f'{point["review_count"]} reviews · '
+                                f'{point["negative_percent_within_pain_point"]}% negative'
+                            ):
+                                if point["quotes"]:
+                                    st.markdown("**Real negative-review excerpts**")
+                                    for quote in point["quotes"]:
+                                        st.write(f"“{quote}”")
+                                else:
+                                    st.info("No negative-review quote available.")
+                    else:
+                        st.info("No negative-review pain points were found.")
+
+                    sdiv("WEAK PRODUCTS")
+                    if suggestions["weak_products"]:
+                        st.dataframe(pd.DataFrame(suggestions["weak_products"]),use_container_width=True)
+                    else:
+                        st.info("No products have enough reviews to rank.")
+
+                    sdiv("LOW-SAMPLE PRODUCTS")
+                    if suggestions["low_sample_products"]:
+                        st.dataframe(pd.DataFrame(suggestions["low_sample_products"]),use_container_width=True)
+                    else:
+                        st.info("No low-sample products.")
+
+                    sdiv("AI FEATURE IDEAS")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the Innovation Suggestions service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:
