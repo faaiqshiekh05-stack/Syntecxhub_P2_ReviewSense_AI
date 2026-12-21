@@ -8,6 +8,10 @@ from datetime import datetime
 from langdetect import detect
 from deep_translator import GoogleTranslator
 
+from components.header import render_header
+from components.sidebar import render_sidebar
+from components.styles import apply_styles
+
 st.set_page_config(page_title="ReviewSense AI", page_icon="🧠", layout="wide", initial_sidebar_state="expanded")
 
 API_URL = "http://127.0.0.1:8000"
@@ -20,478 +24,12 @@ for k,v in {'enable_translation':True,'ban_threshold':-30,'logged_in':False,'use
     'active_menu':"Dashboard"}.items():
     if k not in st.session_state: st.session_state[k]=v
 
-# ═══════════════════════════════════════════════════════════
-#  GLOBAL CSS — Cyber Violet × Electric Cyan × Deep Space
-# ═══════════════════════════════════════════════════════════
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
-
-/* ── RESET ── */
-*, *::before, *::after { box-sizing: border-box; }
-html, body, [class*="css"], .stApp {
-    font-family: 'Inter', sans-serif !important;
-    background: #050508 !important;
-    color: #cbd5e1 !important;
-}
-.main, .main .block-container {
-    background: #050508 !important;
-    padding: 1.6rem 2.2rem !important;
-    max-width: 1280px !important;
-}
-
-/* ── SIDEBAR ── */
-[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #08080f 0%, #0c0c18 40%, #08080f 100%) !important;
-    border-right: 1px solid rgba(124,58,237,0.2) !important;
-    width: 240px !important;
-}
-[data-testid="stSidebar"] > div:first-child { padding: 0 !important; }
-
-/* ── NAV RADIO ── */
-[data-testid="stSidebar"] .stRadio > div { gap: 1px !important; padding: 0 !important; }
-[data-testid="stSidebar"] .stRadio label {
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 10px 20px !important;
-    font-size: 0.83rem !important;
-    color: #64748b !important;
-    transition: all 0.18s ease !important;
-    cursor: pointer !important;
-    display: flex !important;
-    align-items: center !important;
-    width: 100% !important;
-    margin: 0 !important;
-    border-left: 3px solid transparent !important;
-}
-[data-testid="stSidebar"] .stRadio label:hover {
-    background: rgba(124,58,237,0.08) !important;
-    color: #a78bfa !important;
-    border-left-color: rgba(124,58,237,0.4) !important;
-}
-[data-testid="stSidebar"] .stRadio label[data-baseweb] { padding: 10px 20px !important; }
-[data-testid="stSidebar"] .stSelectbox > div > div {
-    background: rgba(124,58,237,0.08) !important;
-    border: 1px solid rgba(124,58,237,0.25) !important;
-    border-radius: 8px !important;
-    color: #c4b5fd !important;
-    font-size: 0.83rem !important;
-}
-[data-testid="stSidebar"] .stSelectbox label { color: #475569 !important; font-size: 0.75rem !important; }
-
-/* ── HEADINGS ── */
-h1,h2,h3,h4,h5,h6 { color: #f1f5f9 !important; font-family: 'Inter', sans-serif !important; }
-p, li, span, div { font-family: 'Inter', sans-serif !important; }
-label { color: #94a3b8 !important; font-size: 0.83rem !important; font-weight: 500 !important; }
-
-/* ── METRICS ── */
-[data-testid="metric-container"] {
-    background: linear-gradient(135deg, #0c0c1a 0%, #111128 100%) !important;
-    border: 1px solid rgba(124,58,237,0.2) !important;
-    border-top: 2px solid !important;
-    border-radius: 14px !important;
-    padding: 1.3rem 1.5rem !important;
-    transition: all 0.25s ease !important;
-    position: relative !important;
-    overflow: hidden !important;
-}
-[data-testid="metric-container"]::before {
-    content: '';
-    position: absolute; top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, #7c3aed, #06b6d4);
-}
-[data-testid="metric-container"]:hover {
-    border-color: rgba(124,58,237,0.45) !important;
-    transform: translateY(-3px) !important;
-    box-shadow: 0 12px 40px rgba(124,58,237,0.18) !important;
-}
-[data-testid="stMetricValue"] {
-    font-size: 2rem !important; font-weight: 800 !important;
-    background: linear-gradient(135deg,#a78bfa,#22d3ee) !important;
-    -webkit-background-clip: text !important; -webkit-text-fill-color: transparent !important;
-}
-[data-testid="stMetricLabel"] { color: #475569 !important; font-size: 0.78rem !important; text-transform: uppercase !important; letter-spacing: 0.8px !important; }
-
-/* ── BUTTONS ── */
-.stButton > button {
-    background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%) !important;
-    color: white !important; border: none !important;
-    border-radius: 8px !important; font-weight: 600 !important;
-    font-size: 0.85rem !important; padding: 0.52rem 1.5rem !important;
-    transition: all 0.22s ease !important;
-    box-shadow: 0 4px 16px rgba(124,58,237,0.35) !important;
-    letter-spacing: 0.2px !important;
-}
-.stButton > button:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 8px 28px rgba(124,58,237,0.55) !important;
-    background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%) !important;
-}
-
-/* ── INPUTS ── */
-.stTextInput > div > div > input,
-.stTextArea > div > div > textarea,
-.stSelectbox > div > div,
-.stNumberInput > div > div > input {
-    background: #0c0c1a !important;
-    border: 1px solid rgba(124,58,237,0.25) !important;
-    border-radius: 8px !important;
-    color: #e2e8f0 !important;
-    font-size: 0.88rem !important;
-    font-family: 'Inter', sans-serif !important;
-}
-.stTextInput > div > div > input:focus,
-.stTextArea > div > div > textarea:focus {
-    border-color: #7c3aed !important;
-    box-shadow: 0 0 0 3px rgba(124,58,237,0.15) !important;
-    outline: none !important;
-}
-.stTextInput label,.stTextArea label,.stSelectbox label,.stNumberInput label {
-    color: #64748b !important; font-size: 0.8rem !important; font-weight: 500 !important;
-}
-
-/* ── TABS ── */
-.stTabs [data-baseweb="tab-list"] {
-    background: rgba(124,58,237,0.06) !important;
-    border: 1px solid rgba(124,58,237,0.15) !important;
-    border-radius: 10px !important; padding: 4px !important; gap: 3px !important;
-}
-.stTabs [data-baseweb="tab"] {
-    border-radius: 7px !important; color: #64748b !important;
-    font-weight: 500 !important; font-size: 0.85rem !important;
-    padding: 7px 16px !important;
-}
-.stTabs [aria-selected="true"] {
-    background: linear-gradient(135deg,#7c3aed,#2563eb) !important;
-    color: white !important; box-shadow: 0 4px 12px rgba(124,58,237,0.35) !important;
-}
-
-/* ── ALERTS ── */
-[data-testid="stAlert"] { border-radius: 10px !important; }
-.stInfo > div { background: rgba(6,182,212,0.08) !important; border: 1px solid rgba(6,182,212,0.25) !important; border-radius: 10px !important; color: #67e8f9 !important; }
-.stWarning > div { background: rgba(245,158,11,0.08) !important; border: 1px solid rgba(245,158,11,0.25) !important; border-radius: 10px !important; color: #fcd34d !important; }
-.stSuccess > div { background: rgba(16,185,129,0.08) !important; border: 1px solid rgba(16,185,129,0.25) !important; border-radius: 10px !important; color: #6ee7b7 !important; }
-.stError > div { background: rgba(239,68,68,0.08) !important; border: 1px solid rgba(239,68,68,0.25) !important; border-radius: 10px !important; color: #fca5a5 !important; }
-
-/* ── SPINNER ── */
-.stSpinner > div { border-top-color: #7c3aed !important; }
-
-/* ── FILE UPLOADER ── */
-[data-testid="stFileUploader"] > div {
-    background: rgba(124,58,237,0.04) !important;
-    border: 2px dashed rgba(124,58,237,0.3) !important;
-    border-radius: 12px !important;
-    transition: border-color 0.2s !important;
-}
-[data-testid="stFileUploader"] > div:hover { border-color: rgba(124,58,237,0.6) !important; }
-
-/* ── DATAFRAME ── */
-[data-testid="stDataFrame"] {
-    border: 1px solid rgba(124,58,237,0.18) !important;
-    border-radius: 12px !important; overflow: hidden !important;
-}
-
-/* ── SLIDER ── */
-.stSlider [data-baseweb="slider"] > div > div { background: rgba(124,58,237,0.3) !important; }
-.stSlider [data-baseweb="slider"] [role="slider"] { background: #7c3aed !important; border-color: #a78bfa !important; box-shadow: 0 0 0 4px rgba(124,58,237,0.25) !important; }
-
-/* ── CHECKBOX ── */
-.stCheckbox [data-testid="stWidgetLabel"] { color: #94a3b8 !important; }
-
-/* ── DIVIDER ── */
-hr { border: none !important; border-top: 1px solid rgba(124,58,237,0.12) !important; margin: 1.8rem 0 !important; }
-
-/* ══════════════════════════════════
-   CUSTOM COMPONENTS
-══════════════════════════════════ */
-
-/* Page header with glow line */
-.page-header {
-    display: flex; align-items: center; gap: 14px;
-    padding: 16px 22px; margin-bottom: 24px;
-    background: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(6,182,212,0.04));
-    border: 1px solid rgba(124,58,237,0.18);
-    border-left: 3px solid;
-    border-image: linear-gradient(180deg,#7c3aed,#06b6d4) 1;
-    border-radius: 0 12px 12px 0;
-    position: relative; overflow: hidden;
-}
-.page-header::after {
-    content: ''; position: absolute; top: 0; right: 0;
-    width: 40%; height: 100%;
-    background: linear-gradient(90deg,transparent,rgba(124,58,237,0.03));
-}
-.page-header-icon { font-size: 1.6rem; }
-.page-header-title { font-size: 1.25rem; font-weight: 800; color: #f1f5f9; }
-.page-header-sub { font-size: 0.78rem; color: #475569; margin-top: 1px; }
-
-/* KPI Card */
-.kpi-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 24px; }
-.kpi-card {
-    background: linear-gradient(135deg,#0c0c1a,#111128);
-    border: 1px solid rgba(124,58,237,0.18);
-    border-radius: 14px; padding: 18px 20px;
-    position: relative; overflow: hidden;
-    transition: all 0.25s;
-}
-.kpi-card::before {
-    content:''; position:absolute; top:0; left:0; right:0; height:2px;
-    background: var(--accent, linear-gradient(90deg,#7c3aed,#06b6d4));
-}
-.kpi-card:hover { transform:translateY(-3px); border-color:rgba(124,58,237,0.4); box-shadow:0 12px 36px rgba(124,58,237,0.15); }
-.kpi-icon { font-size:1.3rem; margin-bottom:8px; }
-.kpi-val { font-size:1.9rem; font-weight:800; background:linear-gradient(135deg,#a78bfa,#22d3ee); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1; }
-.kpi-label { font-size:0.72rem; color:#475569; text-transform:uppercase; letter-spacing:0.8px; margin-top:4px; }
-.kpi-delta { font-size:0.75rem; margin-top:6px; }
-
-/* Glass panel */
-.panel {
-    background: linear-gradient(135deg,rgba(12,12,26,0.98),rgba(17,17,40,0.98));
-    border: 1px solid rgba(124,58,237,0.18);
-    border-radius: 16px; padding: 22px 24px; margin-bottom: 16px;
-    transition: border-color 0.2s, box-shadow 0.2s;
-}
-.panel:hover { border-color: rgba(124,58,237,0.35); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
-.panel-title { font-size:0.7rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:1.2px; margin-bottom:14px; }
-
-/* Product card — full featured */
-.prod-card {
-    background: linear-gradient(145deg,#0c0c1a,#0f0f22);
-    border: 1px solid rgba(124,58,237,0.2);
-    border-radius: 18px; padding: 22px 22px 18px;
-    margin-bottom: 14px; position: relative; overflow: hidden;
-    transition: all 0.28s cubic-bezier(.4,0,.2,1);
-}
-.prod-card::before {
-    content:''; position:absolute; top:0; left:0; right:0; height:2px;
-    background: linear-gradient(90deg,#7c3aed,#06b6d4,#10b981);
-}
-.prod-card:hover { transform:translateY(-4px); border-color:rgba(124,58,237,0.5); box-shadow:0 20px 48px rgba(0,0,0,0.5),0 0 0 1px rgba(124,58,237,0.15); }
-.prod-score-ring {
-    width:56px; height:56px; border-radius:50%;
-    display:flex; align-items:center; justify-content:center;
-    font-size:1rem; font-weight:900;
-    background: conic-gradient(#7c3aed var(--pct,70%), rgba(124,58,237,0.1) 0);
-    box-shadow: 0 0 20px rgba(124,58,237,0.25);
-}
-
-/* Sentiment bar */
-.sbar-wrap { height:8px; border-radius:50px; overflow:hidden; display:flex; gap:2px; margin:8px 0 4px; }
-.sbar-pos { background:linear-gradient(90deg,#10b981,#059669); box-shadow:0 0 8px rgba(16,185,129,0.4); }
-.sbar-neu { background:#4f46e5; }
-.sbar-neg { background:linear-gradient(90deg,#ef4444,#dc2626); box-shadow:0 0 8px rgba(239,68,68,0.35); }
-
-/* Trend pill */
-.trend-up   { color:#10b981; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); padding:3px 10px; border-radius:50px; font-size:0.75rem; font-weight:600; }
-.trend-dn   { color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.25); padding:3px 10px; border-radius:50px; font-size:0.75rem; font-weight:600; }
-.trend-st   { color:#6366f1; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.25); padding:3px 10px; border-radius:50px; font-size:0.75rem; font-weight:600; }
-
-/* Badge */
-.badge { display:inline-block; padding:3px 12px; border-radius:50px; font-weight:700; font-size:0.72rem; letter-spacing:0.4px; text-transform:uppercase; }
-.badge-pos { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399; }
-.badge-neu { background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.35); color:#818cf8; }
-.badge-neg { background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#f87171; }
-.badge-hot { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; }
-.badge-low { background:rgba(249,115,22,0.12); border:1px solid rgba(249,115,22,0.35); color:#fb923c; }
-.badge-ban { background:rgba(239,68,68,0.08); border:1px solid #ef4444; color:#ef4444; }
-
-/* Stat chip */
-.chip { display:inline-flex; align-items:center; gap:5px; background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.2); border-radius:50px; padding:3px 10px; font-size:0.76rem; color:#c4b5fd; font-weight:500; }
-
-/* Section divider */
-.sdiv { display:flex; align-items:center; gap:12px; margin:20px 0 16px; }
-.sdiv-line { flex:1; height:1px; background:linear-gradient(90deg,rgba(124,58,237,0.3),transparent); }
-.sdiv-label { font-size:0.72rem; font-weight:700; color:#7c3aed; text-transform:uppercase; letter-spacing:1px; white-space:nowrap; }
-
-/* Batch row */
-.brow {
-    background:linear-gradient(135deg,#08080f,#0c0c18);
-    border:1px solid rgba(124,58,237,0.15);
-    border-left:3px solid #4f46e5;
-    border-radius:12px; padding:16px 18px; margin-bottom:10px;
-    transition:all 0.2s;
-}
-.brow:hover { border-color:rgba(124,58,237,0.35); border-left-color:#7c3aed; }
-.brow-active { border-left-color:#10b981 !important; border-color:rgba(16,185,129,0.25) !important; background:linear-gradient(135deg,#030f09,#051208) !important; }
-
-/* Result card (sentiment output) */
-.result-card {
-    border-radius: 20px; padding: 36px 28px; text-align: center;
-    margin: 18px 0; position: relative; overflow: hidden;
-}
-.result-card::before {
-    content:''; position:absolute; inset:0;
-    border-radius:20px;
-    padding:1.5px;
-    -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-    -webkit-mask-composite:xor;
-    mask-composite:exclude;
-}
-
-/* Analysis step */
-.astep {
-    display:flex; gap:14px; align-items:flex-start;
-    background:rgba(124,58,237,0.05); border:1px solid rgba(124,58,237,0.1);
-    border-radius:10px; padding:11px 15px; margin-bottom:7px;
-}
-.astep-n {
-    min-width:26px; height:26px; border-radius:50%;
-    background:linear-gradient(135deg,#7c3aed,#2563eb);
-    display:flex; align-items:center; justify-content:center;
-    font-size:0.75rem; font-weight:700; color:white; flex-shrink:0;
-}
-
-/* Ban card */
-.ban-card {
-    background:linear-gradient(135deg,#12020a,#1e0509);
-    border:1px solid rgba(239,68,68,0.35);
-    border-radius:14px; padding:20px 22px; margin-bottom:12px;
-    position:relative; overflow:hidden;
-    transition: box-shadow 0.2s;
-}
-.ban-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,#ef4444,#f97316); }
-.ban-card:hover { box-shadow:0 8px 32px rgba(239,68,68,0.15); }
-
-/* Safe card */
-.safe-card {
-    background:linear-gradient(135deg,#020f08,#030f0a);
-    border:1px solid rgba(16,185,129,0.3);
-    border-radius:14px; padding:20px 22px; margin-bottom:12px;
-    position:relative; overflow:hidden;
-    transition: box-shadow 0.2s;
-}
-.safe-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,#10b981,#06b6d4); }
-.safe-card:hover { box-shadow:0 8px 32px rgba(16,185,129,0.12); }
-
-/* Aspect progress */
-.aspect-row {
-    background:linear-gradient(135deg,#0c0c1a,#0f0f22);
-    border:1px solid rgba(124,58,237,0.14);
-    border-radius:12px; padding:14px 18px; margin-bottom:8px;
-    transition:border-color 0.2s;
-}
-.aspect-row:hover { border-color:rgba(124,58,237,0.3); }
-.aspect-prog { background:rgba(255,255,255,0.05); border-radius:50px; height:7px; overflow:hidden; margin-top:8px; }
-.aspect-fill { height:100%; border-radius:50px; transition:width 0.4s ease; }
-
-/* Auth card */
-.auth-outer {
-    background:linear-gradient(135deg,#08080f,#0c0c18);
-    border:1px solid rgba(124,58,237,0.2);
-    border-radius:22px; padding:36px 32px;
-    box-shadow:0 32px 80px rgba(0,0,0,0.7),0 0 0 1px rgba(124,58,237,0.08);
-}
-
-/* Sidebar user pill */
-.user-pill {
-    background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.22);
-    border-radius:8px; padding:9px 14px; margin:0 12px 6px;
-    font-size:0.8rem; color:#a78bfa;
-}
-.user-pill span { color:#64748b; font-size:0.72rem; display:block; margin-top:1px; }
-
-/* Active filter bar */
-.filter-bar {
-    background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.22);
-    border-radius:8px; padding:9px 14px; margin:0 12px 8px;
-    font-size:0.78rem; color:#34d399;
-}
-
-/* Settings panel */
-.set-panel {
-    background:linear-gradient(135deg,#0c0c1a,#0f0f22);
-    border:1px solid rgba(124,58,237,0.18);
-    border-radius:14px; padding:22px 24px; margin-bottom:14px;
-}
-.set-title { font-size:0.7rem; font-weight:700; color:#7c3aed; text-transform:uppercase; letter-spacing:1px; margin-bottom:14px; }
-
-/* Platform pill */
-.plat-pill {
-    background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.2);
-    border-radius:8px; padding:8px 14px; margin-bottom:7px;
-    font-size:0.83rem; color:#34d399; font-weight:500;
-}
-
-/* Danger zone */
-.dz-orange { background:rgba(249,115,22,0.06); border:1px solid rgba(249,115,22,0.2); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
-.dz-red    { background:rgba(239,68,68,0.06);  border:1px solid rgba(239,68,68,0.2);  border-radius:10px; padding:14px 16px; margin-bottom:10px; }
-
-/* Table header */
-.tbl-header {
-    background:linear-gradient(90deg,rgba(124,58,237,0.12),rgba(6,182,212,0.06));
-    border:1px solid rgba(124,58,237,0.18); border-radius:10px;
-    padding:10px 18px; margin-bottom:10px;
-    font-size:0.75rem; font-weight:700; color:#7c3aed;
-    text-transform:uppercase; letter-spacing:0.8px;
-}
-
-/* Scraper URL box */
-.url-chip {
-    background:#0c0c1a; border:1px solid rgba(124,58,237,0.2);
-    border-radius:8px; padding:6px 14px; font-family:'JetBrains Mono',monospace;
-    font-size:0.78rem; color:#06b6d4;
-}
-
-/* Glow text */
-.glow-purple { color:#a78bfa; text-shadow:0 0 20px rgba(167,139,250,0.4); }
-.glow-cyan   { color:#22d3ee; text-shadow:0 0 20px rgba(34,211,238,0.4); }
-.glow-green  { color:#34d399; text-shadow:0 0 20px rgba(52,211,153,0.35); }
-
-/* Number stat */
-.big-num {
-    font-size:2.6rem; font-weight:900;
-    background:linear-gradient(135deg,#a78bfa 0%,#22d3ee 60%,#34d399 100%);
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-    line-height:1; display:inline-block;
-}
-
-/* Horizontal rule with glow */
-.glow-hr {
-    height:1px; background:linear-gradient(90deg,transparent,#7c3aed,transparent);
-    border:none; margin:20px 0;
-}
-
-/* ── Hide sidebar keyboard_double arrow text ── */
-[data-testid="collapsedControl"] { display:none !important; }
-[data-testid="stSidebarCollapsedControl"] { display:none !important; }
-button[kind="header"] { display:none !important; }
-[data-testid="stSidebar"] [data-testid="stSidebarNav"] { display:none !important; }
-section[data-testid="stSidebarContent"] > div:first-child button {
-    display:none !important;
-}
-
-/* ── Sidebar logo area ── */
-.sb-logo {
-    text-align:center;
-    padding:20px 12px 16px;
-    border-bottom:1px solid rgba(124,58,237,0.15);
-    margin-bottom:10px;
-}
-.sb-logo-icon {
-    font-size:2.6rem;
-    display:block;
-    filter:drop-shadow(0 0 18px rgba(124,58,237,0.65));
-    margin-bottom:6px;
-}
-.sb-logo-name {
-    font-size:0.95rem; font-weight:800;
-    background:linear-gradient(90deg,#a78bfa,#22d3ee);
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-    display:block; letter-spacing:-0.3px;
-}
-.sb-logo-sub {
-    font-size:0.56rem; color:#334155;
-    letter-spacing:2px; text-transform:uppercase;
-    display:block; margin-top:3px;
-}
-</style>
-""", unsafe_allow_html=True)
+apply_styles()
 
 # ═══════════════════════════════════════════════════════════
 #  HELPERS
 # ═══════════════════════════════════════════════════════════
-CC  = {'Positive':'#10b981','Negative':'#ef4444','Neutral':'#6366f1'}
+CC  = {'Positive':'#059669','Negative':'#E11D48','Neutral':'#D97706'}
 PLT = dict(paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',
            font=dict(family='Inter',color='#64748b'),margin=dict(t=16,b=16,l=16,r=16))
 
@@ -501,7 +39,7 @@ def spie(df,col='sentiment'):
         legend=dict(orientation='h',yanchor='bottom',y=-0.28,font=dict(color='#64748b',size=11)))
     fig.update_traces(textposition='inside',textinfo='percent+label',
         textfont=dict(size=11,color='white'),
-        marker=dict(line=dict(color='#050508',width=3)))
+        marker=dict(line=dict(color='#FFFFFF',width=3)))
     return fig
 
 def sbar(df,col='sentiment'):
@@ -519,9 +57,9 @@ def area_chart(df,x,y):
     fig.update_layout(**PLT,
         xaxis=dict(showgrid=False,color='#475569'),
         yaxis=dict(gridcolor='rgba(124,58,237,0.08)',color='#475569'))
-    fig.update_traces(fill='tozeroy',fillcolor='rgba(124,58,237,0.1)',
-        line=dict(color='#7c3aed',width=2.5),
-        marker=dict(color='#a78bfa',size=5,line=dict(color='#050508',width=2)))
+    fig.update_traces(fill='tozeroy',    fillcolor='rgba(79,70,229,0.10)',
+    line=dict(color='#4F46E5',width=2.5),
+    marker=dict(color='#4F46E5',size=5,line=dict(color='#FFFFFF',width=2)))
     return fig
 
 def api(endpoint,method='GET',**kw):
@@ -583,14 +121,16 @@ def trend_icon(t):
     return {"Rising":"📈 Rising","Falling":"📉 Falling","Stable":"➡️ Stable"}.get(t,"➡️ Stable")
 
 def phdr(icon,title,sub):
-    st.markdown(f"""
-    <div class="page-header">
-        <div class="page-header-icon">{icon}</div>
-        <div>
-            <div class="page-header-title">{title}</div>
-            <div class="page-header-sub">{sub}</div>
-        </div>
-    </div>""",unsafe_allow_html=True)
+    render_header(
+        st.session_state.get("active_menu", "Dashboard"),
+        title,
+        icon=icon,
+        active_batch_name=(
+            st.session_state.get("selected_batch_name")
+            if st.session_state.get("selected_batch_id")
+            else None
+        ),
+    )
 
 def bi_report_markdown(report,ai_report,generated_at,ai_error=None):
     def cell(value):
@@ -659,116 +199,67 @@ def show_auth():
     auth_message=st.session_state.pop('auth_message','')
     if auth_message:
         st.warning(auth_message)
-    st.markdown("""
-    <div style="text-align:center;padding:3rem 0 2rem;">
-        <div style="font-size:4rem;margin-bottom:14px;filter:drop-shadow(0 0 30px rgba(124,58,237,0.5));">🧠</div>
-        <div style="font-size:3rem;font-weight:900;
-                    background:linear-gradient(135deg,#a78bfa 0%,#22d3ee 50%,#34d399 100%);
-                    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
-                    letter-spacing:-1px;margin-bottom:6px;">ReviewSense AI</div>
-        <div style="color:#334155;font-size:0.85rem;letter-spacing:2px;text-transform:uppercase;margin-bottom:28px;">
-            Advanced Ecommerce Sentiment Intelligence
-        </div>
-        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <span style="background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.25);border-radius:50px;padding:5px 16px;font-size:0.79rem;color:#a78bfa;font-weight:500;">⚡ Real-Time NLP</span>
-            <span style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.25);border-radius:50px;padding:5px 16px;font-size:0.79rem;color:#22d3ee;font-weight:500;">🌐 50+ Languages</span>
-            <span style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:50px;padding:5px 16px;font-size:0.79rem;color:#34d399;font-weight:500;">📊 Live Intelligence</span>
-            <span style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:50px;padding:5px 16px;font-size:0.79rem;color:#fbbf24;font-weight:500;">🚫 Risk Engine</span>
-        </div>
-    </div>""",unsafe_allow_html=True)
-    _,cc,_=st.columns([1,1.5,1])
-    with cc:
-        st.markdown('<div class="auth-outer">',unsafe_allow_html=True)
-        t1,t2=st.tabs(["🔑  Sign In","✨  Create Account"])
-        with t1:
-            st.markdown("<div style='height:10px'></div>",unsafe_allow_html=True)
-            em=st.text_input("Email",key="le",placeholder="you@example.com")
-            pw=st.text_input("Password",type="password",key="lp",placeholder="••••••••")
-            st.markdown("<div style='height:4px'></div>",unsafe_allow_html=True)
-            if st.button("Sign In →",use_container_width=True,key="lb"):
-                if em and pw:
-                    try:
-                        r=requests.post(f"{API_URL}/login",json={"email":em,"password":pw})
-                        if r.status_code==200:
-                            d=r.json(); st.session_state.update({
-                                'logged_in':True,
-                                'user_name':d['name'],
-                                'user_id':d['user_id'],
-                                'access_token':d['access_token'],
-                                'chat_messages':[]
-                            })
-                            st.success(f"Welcome, {d['name']}! 🎉"); time.sleep(0.6); st.rerun()
-                        else: st.error("❌ Invalid credentials.")
-                    except Exception as e: st.error(f"Error: {e}")
-                else: st.warning("Fill in all fields.")
-        with t2:
-            st.markdown("<div style='height:10px'></div>",unsafe_allow_html=True)
-            rn=st.text_input("Full Name",key="rn"); re=st.text_input("Email",key="re")
-            rph=st.text_input("Phone (optional)",key="rph")
-            rp=st.text_input("Password",type="password",key="rp")
-            rc=st.text_input("Confirm Password",type="password",key="rc")
-            if st.button("Create Account →",use_container_width=True,key="rb"):
-                if rn and re and rp and rc:
-                    if rp!=rc: st.error("Passwords don't match.")
-                    else:
+    brand,auth=st.columns([1.05,1],gap="large")
+    with brand:
+        st.markdown("""
+        <section class="rs-auth-brand">
+          <div class="rs-page-icon" aria-hidden="true">🧠</div>
+          <h1>ReviewSense AI</h1>
+          <p>Intelligent E-Commerce Review Analysis System</p>
+          <div class="rs-auth-feature">✓ TextBlob sentiment analysis</div>
+          <div class="rs-auth-feature">✓ Batch files and supported-source scraping</div>
+          <div class="rs-auth-feature">✓ Review-backed intelligence and insights</div>
+        </section>
+        """,unsafe_allow_html=True)
+    with auth:
+        with st.container(border=True):
+            st.markdown("### Welcome to ReviewSense AI")
+            st.caption("Sign in to continue or create a workspace account.")
+            t1,t2=st.tabs(["🔑  Sign In","✨  Create Account"])
+            with t1:
+                st.markdown("<div style='height:10px'></div>",unsafe_allow_html=True)
+                em=st.text_input("Email",key="le",placeholder="you@example.com")
+                pw=st.text_input("Password",type="password",key="lp",placeholder="••••••••")
+                st.markdown("<div style='height:4px'></div>",unsafe_allow_html=True)
+                if st.button("Sign In →",use_container_width=True,key="lb",type="primary"):
+                    if em and pw:
                         try:
-                            r=requests.post(f"{API_URL}/register",json={"name":rn,"email":re,"password":rp,"contact_number":rph})
-                            if r.status_code==200: st.success("✅ Account created! Sign in.")
-                            else: st.error(r.json().get("detail","Failed."))
+                            r=requests.post(f"{API_URL}/login",json={"email":em,"password":pw})
+                            if r.status_code==200:
+                                d=r.json(); st.session_state.update({
+                                    'logged_in':True,
+                                    'user_name':d['name'],
+                                    'user_id':d['user_id'],
+                                    'access_token':d['access_token'],
+                                    'chat_messages':[]
+                                })
+                                st.success(f"Welcome, {d['name']}! 🎉"); time.sleep(0.6); st.rerun()
+                            else: st.error("❌ Invalid credentials.")
                         except Exception as e: st.error(f"Error: {e}")
-                else: st.warning("Fill all required fields.")
-        st.markdown('</div>',unsafe_allow_html=True)
+                    else: st.warning("Fill in all fields.")
+            with t2:
+                st.markdown("<div style='height:10px'></div>",unsafe_allow_html=True)
+                rn=st.text_input("Full Name",key="rn"); re=st.text_input("Email",key="re")
+                rph=st.text_input("Phone (optional)",key="rph")
+                rp=st.text_input("Password",type="password",key="rp")
+                rc=st.text_input("Confirm Password",type="password",key="rc")
+                if st.button("Create Account →",use_container_width=True,key="rb",type="primary"):
+                    if rn and re and rp and rc:
+                        if rp!=rc: st.error("Passwords don't match.")
+                        else:
+                            try:
+                                r=requests.post(f"{API_URL}/register",json={"name":rn,"email":re,"password":rp,"contact_number":rph})
+                                if r.status_code==200: st.success("✅ Account created! Sign in.")
+                                else: st.error(r.json().get("detail","Failed."))
+                            except Exception as e: st.error(f"Error: {e}")
+                    else: st.warning("Fill all required fields.")
 
 # ═══════════════════════════════════════════════════════════
 #  MAIN APP
 # ═══════════════════════════════════════════════════════════
 def show_main():
-    # ── SIDEBAR ──
-    with st.sidebar:
-        st.markdown(f"""
-        <div class="sb-logo">
-            <span class="sb-logo-icon">🧠</span>
-            <span class="sb-logo-name">ReviewSense AI</span>
-            <span class="sb-logo-sub">Sentiment Intelligence v2</span>
-        </div>
-        <div class="user-pill">
-            👤 {st.session_state['user_name']}
-            <span>Logged in</span>
-        </div>
-        <div style="padding:0 12px;margin-bottom:6px;">
-            <div style="font-size:0.65rem;color:#1e293b;text-transform:uppercase;
-                        letter-spacing:1.2px;padding:6px 8px 3px;">Navigation</div>
-        </div>
-        """,unsafe_allow_html=True)
-
-        menu=st.radio("",["🚀  Dashboard","🔎  Single Analysis","📂  Batch Processing",
-            "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
-            "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
-            "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
-            "🗣️  Voice of Customer","🔎  Product Quality Inspector",
-            "🧭  Customer Journey","💡  Innovation Suggestions",
-            "📉  Model Performance"],
-            label_visibility="collapsed")
-
-        st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
-        st.markdown('<div style="padding:0 12px;"><div style="font-size:0.65rem;color:#1e293b;text-transform:uppercase;letter-spacing:1.2px;padding:3px 8px 3px;">Engine</div></div>',unsafe_allow_html=True)
-        model=st.selectbox("",["TextBlob (Fast)","BERT (Deep Learning)","GPT-4 (LLM)"],label_visibility="collapsed")
-
-        if st.session_state['selected_batch_id']:
-            st.markdown(f"""
-            <div class="filter-bar">
-                🔍 <b>Active Filter</b><br>
-                <span style="font-size:0.73rem;color:#059669;">{st.session_state['selected_batch_name'][:30]}…</span>
-            </div>""",unsafe_allow_html=True)
-            if st.button("✕ Clear",use_container_width=True):
-                st.session_state['selected_batch_id']=None; st.session_state['selected_batch_name']="All Data"; st.rerun()
-
-        st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
-        if st.button("🚪 Sign Out",use_container_width=True):
-            for k in ['logged_in','user_name','user_id','access_token','selected_batch_id']:
-                st.session_state[k]=False if k=='logged_in' else (None if k!='user_name' else "")
-            st.session_state['chat_messages']=[]
-            st.rerun()
+    render_sidebar()
+    menu=st.session_state.get("active_menu", "Dashboard")
 
     # ══════════════════════════════════════════
     #  DASHBOARD
