@@ -744,7 +744,8 @@ def show_main():
         menu=st.radio("",["🚀  Dashboard","🔎  Single Analysis","📂  Batch Processing",
             "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
-            "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports"],
+            "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
+            "🗣️  Voice of Customer"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -1861,6 +1862,90 @@ def show_main():
                     )
         except requests.RequestException:
             st.warning("Could not reach the BI reports service. Please try again.")
+
+    elif "Voice of Customer" in menu:
+        phdr("🗣️","Voice of Customer","Discover recurring themes and hear real customer feedback")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Reviews to analyze",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Find customer themes"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/voice-of-customer",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["voice_of_customer_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Voice of Customer analysis is temporarily unavailable.")
+
+                saved_result=st.session_state.get("voice_of_customer_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    voc=result["voc"]
+                    st.caption(
+                        f'{voc["total_reviews"]} reviews · '
+                        f'{voc["reviews_with_text"]} with text'
+                    )
+                    sdiv("TOP CUSTOMER THEMES")
+                    theme_rows=[
+                        {
+                            "Theme":theme["theme"],
+                            "Review count":theme["review_count"],
+                            "Negative percent":f'{theme["negative_percent"]}%',
+                        }
+                        for theme in voc["themes"]
+                    ]
+                    if theme_rows:
+                        st.dataframe(pd.DataFrame(theme_rows),use_container_width=True)
+                        for theme in voc["themes"]:
+                            with st.expander(
+                                f'{theme["theme"].title()} · {theme["review_count"]} reviews'
+                            ):
+                                st.caption(
+                                    f'Positive {theme["positive_count"]} · '
+                                    f'Negative {theme["negative_count"]} · '
+                                    f'Neutral {theme["neutral_count"]} · '
+                                    f'Unlabeled {theme["unlabeled_count"]} · '
+                                    f'Negative {theme["negative_percent"]}%'
+                                )
+                                if theme["quotes"]:
+                                    st.markdown("**Real review excerpts**")
+                                    for quote in theme["quotes"]:
+                                        st.write(f"“{quote}”")
+                                else:
+                                    st.info("No matching review excerpts.")
+                    else:
+                        st.info("Not enough review text to identify themes.")
+
+                    sdiv("AI VOICE OF CUSTOMER SUMMARY")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the Voice of Customer service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:
