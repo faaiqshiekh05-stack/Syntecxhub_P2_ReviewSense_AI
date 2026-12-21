@@ -745,7 +745,7 @@ def show_main():
             "🌐  Web Scraper","📋  Batch History","📊  Aspect Analysis",
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
             "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
-            "🗣️  Voice of Customer"],
+            "🗣️  Voice of Customer","🔎  Product Quality Inspector"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -1946,6 +1946,103 @@ def show_main():
                         st.warning(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the Voice of Customer service. Please try again.")
+
+    elif "Product Quality Inspector" in menu:
+        phdr("🔎","Product Quality Inspector","Inspect product issues using real evidence from your reviews")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Reviews to inspect",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Inspect product quality"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/product-quality",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["product_quality_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Product quality analysis is temporarily unavailable.")
+
+                saved_result=st.session_state.get("product_quality_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    quality=result["quality"]
+                    st.caption(
+                        f'{quality["total_products"]} products · '
+                        f'low-sample threshold: {quality["low_sample_threshold"]} reviews'
+                    )
+                    sdiv("PRODUCT FINDINGS")
+                    product_rows=[
+                        {
+                            "Product":product["product"],
+                            "Review count":product["review_count"],
+                            "Negative percent":f'{product["negative_percent"]}%',
+                            "Sample status":(
+                                "Too few reviews for a verdict"
+                                if product["low_sample"] else "Sufficient sample"
+                            ),
+                        }
+                        for product in quality["products"]
+                    ]
+                    if product_rows:
+                        st.dataframe(pd.DataFrame(product_rows),use_container_width=True)
+                        for product in quality["products"]:
+                            sample_label=(
+                                " · Too few reviews for a verdict"
+                                if product["low_sample"] else ""
+                            )
+                            with st.expander(
+                                f'{product["product"]} · {product["review_count"]} reviews{sample_label}'
+                            ):
+                                st.caption(
+                                    f'Positive {product["positive_count"]} · '
+                                    f'Negative {product["negative_count"]} · '
+                                    f'Neutral {product["neutral_count"]} · '
+                                    f'Unlabeled {product["unlabeled_count"]} · '
+                                    f'Negative {product["negative_percent"]}%'
+                                )
+                                st.markdown("**Defect terms from negative reviews**")
+                                if product["defect_terms"]:
+                                    st.write(", ".join(product["defect_terms"]))
+                                else:
+                                    st.info("No defect terms found in negative reviews.")
+                                st.markdown("**Real negative-review evidence**")
+                                if product["evidence"]:
+                                    for quote in product["evidence"]:
+                                        st.write(f"“{quote}”")
+                                else:
+                                    st.info("No negative-review evidence for this product.")
+                    else:
+                        st.info("No product reviews are available in this dataset.")
+
+                    sdiv("AI QUALITY FINDINGS")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the Product Quality service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:

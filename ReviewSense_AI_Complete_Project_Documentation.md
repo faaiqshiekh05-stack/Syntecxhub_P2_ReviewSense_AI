@@ -207,6 +207,7 @@ The main sidebar provides:
 12. Dataset Intelligence
 13. BI Reports
 14. Voice of Customer
+15. Product Quality Inspector
 
 The sidebar also provides the model label selector, active-batch filter controls, and sign-out. The chatbot retains messages in Streamlit session state for the current login and clears them on logout.
 
@@ -353,6 +354,10 @@ The page lets the user generate a written report for all of their reviews or one
 
 The page analyzes all of the authenticated user's review text or one owned batch. `GET /voice-of-customer` counts frequent single-word themes, associates each theme with stored sentiment labels, and returns up to three real, shortened review excerpts per theme. The optional AI summary receives only those theme counts and excerpts; excerpts are marked as untrusted data and are never generated.
 
+### 4.17 Product Quality Inspector
+
+The page groups the authenticated user's reviews by product and displays sentiment counts, negative percentages, negative-review defect terms, and real negative-review excerpts. `GET /product-quality` uses deterministic word frequency for the top five defect terms per product, limits evidence to three excerpts of at most 200 characters, and marks products with fewer than five reviews as too few for a verdict. The optional AI summary is based on these aggregates, terms, and marked untrusted evidence quotes.
+
 ---
 
 ## 5. Backend Architecture
@@ -424,6 +429,7 @@ There is no password-length or email-format policy enforced by Pydantic beyond p
 | GET | `/dataset-intelligence` | optional `batch_id` | user-scoped data-quality statistics and optional AI summary | None |
 | GET | `/reports/summary` | optional `batch_id` | user-scoped report statistics and optional AI report | None |
 | GET | `/voice-of-customer` | optional `batch_id` | user-scoped themes, real quotes, and optional AI summary | None |
+| GET | `/product-quality` | optional `batch_id` | user-scoped product sentiment, negative defect terms, evidence, optional AI summary | None |
 | POST | `/analyze` | text, model_name, category, product_name | sentiment, polarity, confidence | Creates review and one sentiment result |
 | POST | `/batch` | reviews, model_name, filename, category, products | batch_id and per-review results | Creates batch, reviews, and sentiment results |
 | GET | `/batches` | none | batch metadata and sentiment breakdown | None |
@@ -728,6 +734,7 @@ No product data is changed by these calculations.
 | Implemented | Dataset Intelligence | User-scoped deterministic data-quality metrics with an optional statistics-only AI summary |
 | Implemented | Automated BI Reports | User-scoped sentiment and product aggregates, optional AI report, Markdown download |
 | Implemented | Voice of Customer | User-scoped frequent themes, stored-sentiment counts, real review excerpts, optional AI actions |
+| Implemented | Product Quality Inspector | User-scoped product findings, negative-review word frequencies, real evidence excerpts, optional AI summary |
 | Partially implemented | Token lifecycle | No refresh or revocation mechanism |
 | Partially implemented | Multi-language support | Single-review translation only |
 | Partially implemented | Scraping platform support | Daraz and Amazon more developed; generic HTML varies widely |
@@ -854,8 +861,9 @@ The repository includes SQLite-backed pytest tests that do not require MySQL:
 - `backend/tests/test_dataset_intelligence.py`: covers data-quality metrics, batch scoping, user isolation, missing LLM configuration, and mocked/failing summaries.
 - `backend/tests/test_reports.py`: covers report aggregates, rating availability, low-sample products, user isolation, missing LLM configuration, and mocked/failing reports.
 - `backend/tests/test_voice_of_customer.py`: covers theme counts, real quote provenance, user isolation, missing LLM configuration, and mocked/failing summaries.
+- `backend/tests/test_product_quality.py`: covers per-product sentiment, negative-only defect terms, real evidence, sample-size flags, user isolation, and mocked/failing summaries.
 
-The latest recorded run of `python -m pytest -q` completed with 41 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
+The latest recorded run of `python -m pytest -q` completed with 48 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
 
 Other test-like scripts include:
 
