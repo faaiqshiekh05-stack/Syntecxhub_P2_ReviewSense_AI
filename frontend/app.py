@@ -746,7 +746,8 @@ def show_main():
             "📈  Product Intelligence","🚫  Ban Products","📜  History","⚙️  Settings",
             "💬  AI Chatbot","🧠  Dataset Intelligence","📊  BI Reports",
             "🗣️  Voice of Customer","🔎  Product Quality Inspector",
-            "🧭  Customer Journey","💡  Innovation Suggestions"],
+            "🧭  Customer Journey","💡  Innovation Suggestions",
+            "📉  Model Performance"],
             label_visibility="collapsed")
 
         st.markdown('<div style="height:1px;background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);margin:10px 12px;"></div>',unsafe_allow_html=True)
@@ -2227,6 +2228,124 @@ def show_main():
                         st.warning(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the Innovation Suggestions service. Please try again.")
+
+    elif "Model Performance" in menu:
+        phdr("📉","Model Performance","See measured model quality only when labelled test data exists")
+        try:
+            batches_response=requests.get(
+                f"{API_URL}/batches",headers=auth_headers(),timeout=10)
+            if batches_response.status_code==401:
+                handle_unauthorized()
+            elif batches_response.status_code!=200:
+                st.warning("Could not load your batches. Please try again.")
+            else:
+                batches=batches_response.json()
+                batch_options={"All reviews":None}
+                for batch in batches:
+                    batch_id=batch["batch_id"]
+                    batch_options[f"{batch.get('filename') or 'Unnamed batch'} (#{batch_id})"]=batch_id
+                selected_batch=st.selectbox("Dataset to inspect",list(batch_options))
+                selected_batch_id=batch_options[selected_batch]
+                if st.button("Analyze model performance"):
+                    params={"batch_id":selected_batch_id} if selected_batch_id is not None else {}
+                    response=requests.get(
+                        f"{API_URL}/model-performance",
+                        params=params,
+                        headers=auth_headers(),
+                        timeout=35,
+                    )
+                    if response.status_code==401:
+                        handle_unauthorized()
+                    elif response.status_code==200:
+                        st.session_state["model_performance_result"]={
+                            "batch_id":selected_batch_id,
+                            "data":response.json(),
+                        }
+                    elif response.status_code==404:
+                        st.warning("That batch is unavailable.")
+                    else:
+                        st.warning("Model performance analysis is temporarily unavailable.")
+
+                saved_result=st.session_state.get("model_performance_result")
+                if saved_result and saved_result["batch_id"]==selected_batch_id:
+                    result=saved_result["data"]
+                    performance=result["performance"]
+                    dataset=performance["dataset"]
+                    label_counts=dataset["label_counts"]
+
+                    sdiv("DATASET FACTS")
+                    c1,c2,c3=st.columns(3)
+                    c1.metric("Total reviews",dataset["total_reviews"])
+                    c2.metric("Reviews with sentiment",dataset["reviews_with_sentiment"])
+                    c3.metric("Unlabeled reviews",label_counts["unlabeled"])
+
+                    score_stats=dataset["score_stats"] or {}
+                    score_cards=[
+                        (name,stats)
+                        for name,stats in score_stats.items()
+                        if stats["count"]
+                    ]
+                    if score_cards:
+                        score_columns=st.columns(len(score_cards))
+                        for column,(name,stats) in zip(score_columns,score_cards):
+                            column.metric(
+                                f"Average {name}",
+                                f'{stats["average"]:.4f}',
+                                help=(
+                                    f'{stats["count"]} values; range '
+                                    f'{stats["minimum"]}–{stats["maximum"]}'
+                                ),
+                            )
+                    st.caption(dataset["score_column_note"])
+
+                    sdiv("STORED SENTIMENT LABELS")
+                    if sum(label_counts.values()):
+                        label_frame=pd.DataFrame(
+                            [
+                                {"Label":label.title(),"Reviews":count}
+                                for label,count in label_counts.items()
+                            ]
+                        )
+                        st.bar_chart(label_frame.set_index("Label"))
+                    else:
+                        st.info("No review labels are available for this dataset.")
+
+                    evaluation=performance["evaluation"]
+                    sdiv("LABELLED TEST-SET EVALUATION")
+                    if evaluation is None:
+                        st.info(performance["evaluation_status"])
+                    else:
+                        st.caption(performance["evaluation_status"])
+                        ec1,ec2=st.columns(2)
+                        ec1.metric("Labelled items",evaluation["labelled_count"])
+                        ec2.metric("Accuracy",f'{evaluation["accuracy"]:.2%}')
+                        st.markdown("**Per-class metrics**")
+                        per_class_rows=[
+                            {
+                                "Label":item["label"].title(),
+                                "Precision":item["precision"],
+                                "Recall":item["recall"],
+                                "F1":item["f1"],
+                            }
+                            for item in evaluation["per_class"]
+                        ]
+                        st.dataframe(pd.DataFrame(per_class_rows),use_container_width=True)
+                        st.markdown("**Confusion matrix (actual rows, predicted columns)**")
+                        confusion_frame=pd.DataFrame(
+                            evaluation["confusion_matrix"]
+                        ).reindex(
+                            index=["positive","neutral","negative"],
+                            columns=["positive","neutral","negative"],
+                        )
+                        st.dataframe(confusion_frame,use_container_width=True)
+
+                    sdiv("AI PERFORMANCE SUMMARY")
+                    if result["ai_summary"]:
+                        st.markdown(result["ai_summary"])
+                    if result["ai_error"]:
+                        st.warning(result["ai_error"])
+        except requests.RequestException:
+            st.warning("Could not reach the Model Performance service. Please try again.")
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:

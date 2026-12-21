@@ -210,6 +210,7 @@ The main sidebar provides:
 15. Product Quality Inspector
 16. Customer Journey
 17. Innovation Suggestions
+18. Model Performance
 
 The sidebar also provides the model label selector, active-batch filter controls, and sign-out. The chatbot retains messages in Streamlit session state for the current login and clears them on logout.
 
@@ -367,6 +368,10 @@ The page maps the authenticated user's review text to discovery, purchase, deliv
 ### 4.19 Innovation Suggestions
 
 The page derives pain points from frequent words in the authenticated user's negative reviews, shows real excerpts, and separates weak products with at least five reviews from products with low samples. `GET /innovation-suggestions` computes all counts and rankings deterministically; the optional LLM receives only pain-point counts, real marked quotes, and sufficiently sampled weak products to propose grounded improvement ideas.
+
+### 4.20 Model Performance
+
+The page shows caller-scoped stored sentiment counts and score statistics. `GET /model-performance` computes accuracy, per-class precision/recall/F1, and an actual-row/predicted-column confusion matrix only when `backend/data/labelled_test_set.csv` contains valid `text,label` rows. The current repository has no ground-truth label column or labelled test-set file, so evaluation is reported as unavailable rather than inferred from stored predictions. The prediction helper calls the same TextBlob sentiment analyzer used by `POST /analyze`; the optional AI summary receives numeric facts only.
 
 ---
 
@@ -749,6 +754,7 @@ No product data is changed by these calculations.
 | Implemented | Product Quality Inspector | User-scoped product findings, negative-review word frequencies, real evidence excerpts, optional AI summary |
 | Implemented | Customer Journey | User-scoped stage counts, keyword traceability, real evidence, optional AI summary |
 | Implemented | Innovation Suggestions | User-scoped negative pain points, weak-product ranking, real quotes, optional grounded ideas |
+| Implemented | Model Performance | User-scoped dataset facts; evaluation metrics only from an explicit labelled CSV test set |
 | Partially implemented | Token lifecycle | No refresh or revocation mechanism |
 | Partially implemented | Multi-language support | Single-review translation only |
 | Partially implemented | Scraping platform support | Daraz and Amazon more developed; generic HTML varies widely |
@@ -878,6 +884,7 @@ The repository includes SQLite-backed pytest tests that do not require MySQL:
 - `backend/tests/test_product_quality.py`: covers per-product sentiment, negative-only defect terms, real evidence, sample-size flags, user isolation, and mocked/failing summaries.
 - `backend/tests/test_customer_journey.py`: covers stage mapping, sentiment counts, unclassified reviews, evidence provenance, batch ownership, optional AI behavior, and missing date columns.
 - `backend/tests/test_innovation.py`: covers negative-only pain points, keyword cleanup, quote provenance, sample-size separation, user isolation, and mocked/failing ideas.
+- `backend/tests/test_model_performance.py`: covers caller-scoped dataset facts, absent labelled-set behavior, hand-checked evaluation metrics, batch ownership, missing LLM configuration, and LLM failures.
 
 The latest recorded run of `python -m pytest -q` completed with 61 passed; warnings are SQLAlchemy datetime/declarative-base deprecations.
 

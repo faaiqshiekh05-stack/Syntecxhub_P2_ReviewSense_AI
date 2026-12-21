@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 from collections import Counter
+import csv
 from datetime import datetime, timezone
 import math
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy.orm import Session, joinedload, load_only
 from sqlalchemy import func, inspect as sqlalchemy_inspect, text as sqlalchemy_text
@@ -83,6 +85,82 @@ class SentimentAnalyzer:
         }
 
 analyzer = SentimentAnalyzer()
+
+LABELLED_TEST_SET_PATH = (
+    Path(__file__).resolve().parent / "data" / "labelled_test_set.csv"
+)
+PERFORMANCE_LABELS = ("positive", "neutral", "negative")
+
+
+def load_labelled_test_set():
+    if not LABELLED_TEST_SET_PATH.is_file():
+        return None
+    with LABELLED_TEST_SET_PATH.open(
+        "r", encoding="utf-8-sig", newline=""
+    ) as test_file:
+        reader = csv.DictReader(test_file)
+        if not reader.fieldnames or not {"text", "label"}.issubset(reader.fieldnames):
+            return []
+        labelled_rows = []
+        for row in reader:
+            review_text = row.get("text")
+            label = row.get("label")
+            if not isinstance(review_text, str) or not review_text.strip():
+                continue
+            if not isinstance(label, str):
+                continue
+            normalized_label = label.strip().casefold()
+            if normalized_label in PERFORMANCE_LABELS:
+                labelled_rows.append({
+                    "text": review_text,
+                    "label": normalized_label,
+                })
+        return labelled_rows
+
+
+def predict_label_for_evaluation(text):
+    return analyzer.run_analysis(text, "TextBlob (Fast)")["label"].strip().casefold()
+
+
+def compute_labelled_evaluation(labelled_rows):
+    confusion = {
+        actual: {predicted: 0 for predicted in PERFORMANCE_LABELS}
+        for actual in PERFORMANCE_LABELS
+    }
+    correct = 0
+    for row in labelled_rows:
+        actual = row["label"].strip().casefold()
+        predicted = predict_label_for_evaluation(row["text"]).strip().casefold()
+        if actual not in PERFORMANCE_LABELS or predicted not in PERFORMANCE_LABELS:
+            raise ValueError("Evaluation labels must be positive, neutral, or negative.")
+        confusion[actual][predicted] += 1
+        correct += actual == predicted
+
+    labelled_count = len(labelled_rows)
+    per_class = []
+    for label in PERFORMANCE_LABELS:
+        true_positive = confusion[label][label]
+        predicted_count = sum(confusion[actual][label] for actual in PERFORMANCE_LABELS)
+        actual_count = sum(confusion[label].values())
+        precision = true_positive / predicted_count if predicted_count else 0
+        recall = true_positive / actual_count if actual_count else 0
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if precision + recall else 0
+        )
+        per_class.append({
+            "label": label,
+            "precision": round(precision, 4),
+            "recall": round(recall, 4),
+            "f1": round(f1, 4),
+        })
+
+    return {
+        "labelled_count": labelled_count,
+        "accuracy": round(correct / labelled_count, 4) if labelled_count else 0,
+        "per_class": per_class,
+        "confusion_matrix": confusion,
+    }
 
 # ----------------------------
 # 🔐 AUTH ENDPOINTS
@@ -1646,6 +1724,169 @@ def get_innovation_suggestions(
 
     return {
         "suggestions": suggestions,
+        "ai_summary": ai_summary,
+        "ai_error": ai_error,
+    }
+
+# ----------------------------
+# 📉 MODEL PERFORMANCE ANALYST
+# ----------------------------
+@app.get("/model-performance")
+def get_model_performance(
+    batch_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    if batch_id is not None:
+        batch = db.query(models.Batch).filter(
+            models.Batch.id == batch_id,
+            models.Batch.user_id == current_user.id,
+        ).first()
+        if not batch:
+            raise HTTPException(status_code=404, detail="Batch not found")
+
+    reviews_query = db.query(models.Review).options(
+        joinedload(models.Review.sentiment_results)
+    ).filter(models.Review.user_id == current_user.id)
+    if batch_id is not None:
+        reviews_query = reviews_query.filter(models.Review.batch_id == batch_id)
+    reviews = reviews_query.all()
+
+    label_counts = {
+        "positive": 0,
+        "neutral": 0,
+        "negative": 0,
+        "unlabeled": 0,
+    }
+    reviews_with_sentiment = 0
+    for review in reviews:
+        sentiment = review.sentiment_results[0] if review.sentiment_results else None
+        if sentiment:
+            reviews_with_sentiment += 1
+        label = sentiment.sentiment_label.strip().casefold() if (
+            sentiment and isinstance(sentiment.sentiment_label, str)
+        ) else ""
+        if label in ("positive", "neutral", "negative"):
+            label_counts[label] += 1
+        else:
+            label_counts["unlabeled"] += 1
+
+    sentiment_columns = {
+        column["name"].casefold()
+        for column in sqlalchemy_inspect(db.get_bind()).get_columns(
+            models.SentimentResult.__tablename__
+        )
+    }
+    score_columns = [
+        column for column in ("confidence", "score", "polarity")
+        if column in sentiment_columns
+    ]
+    score_stats = None
+    score_column_note = "No confidence/score columns exist in sentiment_results."
+    if score_columns:
+        dialect = db.get_bind().dialect.identifier_preparer
+        selected_columns = ", ".join(
+            f"sr.{dialect.quote(column)}" for column in score_columns
+        )
+        reviews_table = dialect.quote(models.Review.__tablename__)
+        sentiments_table = dialect.quote(models.SentimentResult.__tablename__)
+        review_user_column = dialect.quote("user_id")
+        review_id_column = dialect.quote("id")
+        sentiment_review_column = dialect.quote("review_id")
+        query = (
+            f"SELECT {selected_columns} FROM {sentiments_table} AS sr "
+            f"JOIN {reviews_table} AS r ON r.{review_id_column} = "
+            f"sr.{sentiment_review_column} "
+            f"WHERE r.{review_user_column} = :user_id"
+        )
+        params = {"user_id": current_user.id}
+        if batch_id is not None:
+            batch_column = dialect.quote("batch_id")
+            query += f" AND r.{batch_column} = :batch_id"
+            params["batch_id"] = batch_id
+
+        collected_scores = {column: [] for column in score_columns}
+        for row in db.execute(sqlalchemy_text(query), params).mappings():
+            for column in score_columns:
+                value = row[column]
+                if value is None or isinstance(value, bool):
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(number):
+                    collected_scores[column].append(number)
+
+        score_stats = {}
+        for column, values in collected_scores.items():
+            score_stats[column] = {
+                "count": len(values),
+                "average": round(sum(values) / len(values), 4) if values else None,
+                "minimum": min(values) if values else None,
+                "maximum": max(values) if values else None,
+            }
+        score_column_note = (
+            "Statistics reflect existing columns: "
+            + ", ".join(score_columns)
+            + "."
+        )
+
+    dataset = {
+        "total_reviews": len(reviews),
+        "reviews_with_sentiment": reviews_with_sentiment,
+        "label_counts": label_counts,
+        "score_stats": score_stats,
+        "score_column_note": score_column_note,
+    }
+
+    labelled_rows = load_labelled_test_set()
+    if labelled_rows is None:
+        evaluation = None
+        evaluation_status = (
+            "No labelled test set found. Model accuracy cannot be measured."
+        )
+    elif not labelled_rows:
+        evaluation = None
+        evaluation_status = (
+            "Labelled test set found, but it contains no valid text,label rows. "
+            "Model accuracy cannot be measured."
+        )
+    else:
+        evaluation = compute_labelled_evaluation(labelled_rows)
+        evaluation_status = (
+            f"Evaluation computed from {evaluation['labelled_count']} labelled test items."
+        )
+
+    performance = {
+        "dataset": dataset,
+        "evaluation_status": evaluation_status,
+        "evaluation": evaluation,
+    }
+    ai_summary = None
+    ai_error = None
+    if not ai_service.LLM_API_KEY:
+        ai_error = "AI is not configured. Add LLM_API_KEY to backend/.env."
+    else:
+        system_prompt = (
+            "You are a model performance analyst. Explain the metrics in plain "
+            "words, list the main limits (small labels, class imbalance, stored "
+            "labels are predictions not ground truth), and give up to 3 concrete "
+            "steps to build a better labelled test set. Use only the given "
+            "numbers; never invent metrics. If evaluation is null, say clearly "
+            "that accuracy is not measured and why."
+        )
+        user_prompt = (
+            "Explain these model performance facts only:\n"
+            f"<performance_data>{json.dumps(performance, ensure_ascii=False)}</performance_data>"
+        )
+        try:
+            ai_summary = ai_service.ask_llm(system_prompt, user_prompt)
+        except Exception:
+            ai_error = "The model performance summary is temporarily unavailable."
+
+    return {
+        "performance": performance,
         "ai_summary": ai_summary,
         "ai_error": ai_error,
     }
