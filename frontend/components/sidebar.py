@@ -4,7 +4,7 @@ import streamlit as st
 
 
 NAV_GROUPS = (
-    ("OVERVIEW", ("Dashboard",)),
+    ("OVERVIEW", ("Gallery", "Dashboard")),
     ("ANALYSIS", ("Single Analysis", "Batch Processing", "Web Scraper")),
     (
         "INTELLIGENCE",
@@ -36,6 +36,7 @@ def _sign_out():
     st.session_state["chat_messages"] = []
     st.session_state["assistant_open"] = False
     st.session_state["assistant_pending_message"] = None
+    st.session_state["active_menu"] = "Gallery"
     st.rerun()
 
 
@@ -57,7 +58,7 @@ def render_sidebar():
                 unsafe_allow_html=True,
             )
             for page in pages:
-                active = st.session_state.get("active_menu", "Dashboard") == page
+                active = st.session_state.get("active_menu", "Gallery") == page
                 if st.button(
                     page,
                     key=f"nav_{page.lower().replace(' ', '_')}",

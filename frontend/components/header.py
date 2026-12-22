@@ -6,6 +6,7 @@ from components.theme import THEME_MODES, write_theme_cookie
 
 
 PAGE_DESCRIPTIONS = {
+    "Gallery": "Explore the review-analysis capabilities already in the app.",
     "Dashboard": "An overview of sentiment and review activity.",
     "Single Analysis": "Analyze one review and inspect its sentiment result.",
     "Batch Processing": "Upload a review file and analyze its contents.",

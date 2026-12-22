@@ -10,6 +10,7 @@ from deep_translator import GoogleTranslator
 
 from components.assistant import render_assistant, render_chat_message, submit_chat_message
 from components.dashboard import render_dashboard
+from components.gallery import render_gallery
 from components.header import render_header
 from components.sidebar import render_sidebar
 from components.styles import apply_styles
@@ -31,7 +32,7 @@ CATEGORIES = ["General","Electronic Devices","Electronic Accessories","TV & Home
 
 for k,v in {'enable_translation':True,'ban_threshold':-30,'logged_in':False,'user_name':"",
     'user_id':None,'access_token':None,'chat_messages':[],'selected_batch_id':None,'selected_batch_name':"All Data",
-    'active_menu':"Dashboard",'assistant_open':False,'assistant_pending_message':None}.items():
+    'active_menu':"Gallery",'assistant_open':False,'assistant_pending_message':None}.items():
     if k not in st.session_state: st.session_state[k]=v
 
 THEME_MODE = initialize_theme_state()
@@ -140,7 +141,7 @@ def trend_icon(t):
 
 def phdr(icon,title,sub):
     render_header(
-        st.session_state.get("active_menu", "Dashboard"),
+        st.session_state.get("active_menu", "Gallery"),
         title,
         icon=icon,
         active_batch_name=(
@@ -249,7 +250,8 @@ def show_auth():
                                     'user_name':d['name'],
                                     'user_id':d['user_id'],
                                     'access_token':d['access_token'],
-                                    'chat_messages':[]
+                                    'chat_messages':[],
+                                    'active_menu':'Gallery'
                                 })
                                 st.success(f"Welcome, {d['name']}! 🎉"); time.sleep(0.6); st.rerun()
                             else: st.error("❌ Invalid credentials.")
@@ -278,12 +280,16 @@ def show_auth():
 def show_main():
     render_sidebar()
     render_assistant(API_URL, auth_headers, handle_unauthorized)
-    menu=st.session_state.get("active_menu", "Dashboard")
+    menu=st.session_state.get("active_menu", "Gallery")
 
     # ══════════════════════════════════════════
     #  DASHBOARD
     # ══════════════════════════════════════════
-    if "Dashboard" in menu:
+    if menu == "Gallery":
+        phdr("","Immersive 3D Gallery","Explore the review capabilities already in the app.")
+        render_gallery()
+
+    elif "Dashboard" in menu:
         phdr("🚀","Sentiment Dashboard","Overview of sentiment and review activity")
         selected_batch_id = st.session_state.get("selected_batch_id")
         metrics = get_metrics(selected_batch_id)
