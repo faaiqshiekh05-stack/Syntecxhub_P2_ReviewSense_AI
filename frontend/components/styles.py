@@ -386,30 +386,36 @@ hr, [data-testid="stDivider"] {
 }
 .rs-user-block small { color: var(--rs-sidebar-muted); }
 .rs-assistant-brand {
-  background: linear-gradient(135deg, var(--rs-violet), var(--rs-indigo));
-  color: #FFFFFF;
+  background: var(--rs-card);
+  color: var(--rs-text);
 }
 .rs-drawer-backdrop { display: none; }
 .st-key-rs_drawer_header {
   flex: 0 0 auto;
   padding: 18px 18px 0;
-  background: linear-gradient(110deg, var(--rs-assistant-header-start) 0%, var(--rs-assistant-header-end) 100%);
+  border-bottom: 1px solid var(--rs-border);
+  background: var(--rs-card);
+  background: color-mix(in srgb, var(--rs-card) 98%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .st-key-rs_drawer_header [data-testid="stVerticalBlock"] {
   gap: 0;
 }
 .st-key-rs_drawer_header .rs-assistant-title strong {
-  color: #FFFFFF;
+  color: var(--rs-text);
 }
 .st-key-rs_drawer_header .rs-assistant-title small {
-  color: rgba(255,255,255,.76);
+  color: var(--rs-muted);
 }
 .st-key-rs_drawer_header .rs-assistant-avatar {
-  color: #FFFFFF;
-  background: rgba(255,255,255,.16);
+  color: var(--rs-text);
+  background: var(--rs-subtle);
+  background: color-mix(in srgb, var(--rs-subtle) 96%, transparent);
+  border: 1px solid var(--rs-border);
 }
 .st-key-rs_drawer_header .rs-assistant-divider {
-  background: rgba(255,255,255,.25);
+  background: var(--rs-border);
 }
 .st-key-rs_assistant_launcher {
   position: fixed !important;
@@ -427,19 +433,24 @@ hr, [data-testid="stDivider"] {
   height: 56px !important;
   min-height: 56px !important;
   padding: 0 !important;
-  border: 0 !important;
+  border: 1px solid var(--rs-border) !important;
   border-radius: 50% !important;
-  background: linear-gradient(135deg, var(--rs-assistant-launcher-start) 0%, var(--rs-assistant-launcher-end) 100%) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 8px 24px rgba(86,75,210,.38);
+  background: var(--rs-card) !important;
+  background: color-mix(in srgb, var(--rs-card) 96%, transparent) !important;
+  color: var(--rs-text) !important;
+  box-shadow: var(--rs-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   font-size: 1.55rem !important;
   font-weight: 800;
   animation: rs-launcher-pulse 2.4s ease-in-out infinite;
 }
 .st-key-rs_assistant_launcher [data-testid="stButton"] button:hover {
-  background: linear-gradient(135deg, var(--rs-assistant-launcher-hover-start) 0%, var(--rs-assistant-launcher-end) 100%) !important;
+  background: var(--rs-subtle) !important;
+  background: color-mix(in srgb, var(--rs-subtle) 96%, transparent) !important;
+  border-color: var(--rs-primary) !important;
   transform: translateY(-3px);
-  box-shadow: 0 12px 30px rgba(86,75,210,.46);
+  box-shadow: var(--rs-shadow-strong);
 }
 .st-key-rs_drawer {
   box-sizing: border-box !important;
@@ -458,10 +469,13 @@ hr, [data-testid="stDivider"] {
   overflow: hidden !important;
   padding: 0 !important;
   background: var(--rs-card) !important;
+  background: color-mix(in srgb, var(--rs-card) 98%, transparent) !important;
   border: 0 !important;
   border-left: 1px solid var(--rs-border) !important;
   border-radius: 0 !important;
   box-shadow: var(--rs-shadow-strong) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   animation: rs-drawer-in .18s ease-out both;
   display: flex !important;
   flex-direction: column !important;
@@ -471,7 +485,7 @@ hr, [data-testid="stDivider"] {
   position: fixed;
   inset: 0;
   z-index: 10002;
-  background: rgba(15,23,42,.35);
+  background: color-mix(in srgb, var(--rs-background) 34%, transparent);
   pointer-events: auto;
 }
 .st-key-rs_drawer [data-testid="stVerticalBlock"] {
@@ -492,7 +506,11 @@ hr, [data-testid="stDivider"] {
 .st-key-rs_assistant_form {
   flex: 0 0 auto;
   padding: 10px 18px 18px;
+  border-top: 1px solid var(--rs-border);
   background: var(--rs-card);
+  background: color-mix(in srgb, var(--rs-card) 98%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .st-key-rs_assistant_form [data-testid="stVerticalBlock"] {
   flex-direction: column;
@@ -513,8 +531,8 @@ hr, [data-testid="stDivider"] {
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: rgba(255,255,255,.16);
-  color: #FFFFFF;
+  background: var(--rs-subtle);
+  color: var(--rs-text);
   font-size: 1.1rem;
   font-weight: 800;
 }
@@ -524,22 +542,23 @@ hr, [data-testid="stDivider"] {
   min-width: 0;
 }
 .rs-assistant-title strong {
-  color: #FFFFFF;
+  color: var(--rs-text);
   font-size: .92rem;
   line-height: 1.2;
 }
 .rs-assistant-title small {
-  color: rgba(255,255,255,.76);
+  color: var(--rs-muted);
   font-size: .72rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  white-space: normal;
 }
+.rs-assistant-status { color: var(--rs-text) !important; font-weight: 700; }
+.rs-assistant-note { color: var(--rs-muted) !important; }
 .rs-assistant-divider {
   height: 1px;
   flex: 0 0 1px;
   margin: 14px 0 0;
-  background: rgba(255,255,255,.25);
+  background: var(--rs-border);
 }
 .rs-chat-row {
   display: flex;
@@ -559,16 +578,23 @@ hr, [data-testid="stDivider"] {
 }
 .rs-chat-user-bubble {
   background: var(--rs-assistant-user-bg);
+  background: color-mix(in srgb, var(--rs-assistant-user-bg) 96%, transparent);
   border: 1px solid var(--rs-border);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .rs-chat-assistant-bubble {
   background: var(--rs-assistant-assistant-bg);
+  background: color-mix(in srgb, var(--rs-assistant-assistant-bg) 96%, transparent);
   border: 1px solid var(--rs-border);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .rs-chat-error {
   background: var(--rs-assistant-error-bg);
+  background: color-mix(in srgb, var(--rs-assistant-error-bg) 96%, transparent);
   border-color: var(--rs-negative-border);
-  color: var(--rs-negative-text);
+  color: var(--rs-text);
 }
 .st-key-rs_drawer_messages .st-key-rs_assistant_new_chat button {
   min-height: 1.7rem;
@@ -579,48 +605,92 @@ hr, [data-testid="stDivider"] {
   font-size: .72rem;
   text-decoration: underline;
 }
-.st-key-rs_drawer_messages [class*="st-key-rs_assistant_suggestion_"] button {
+.st-key-rs_assistant_suggestions [data-testid="stVerticalBlock"] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] {
+  flex: 0 1 auto !important;
+  width: fit-content !important;
+  max-width: 100%;
+}
+.st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] [data-testid="stButton"] {
+  width: fit-content !important;
+  max-width: 100%;
+}
+.st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] button {
+  width: auto !important;
+  max-width: 100%;
   min-height: 2rem;
   padding: .35rem .7rem;
   border-radius: 999px;
+  color: var(--rs-text) !important;
   background: var(--rs-assistant-user-bg);
-  border-color: var(--rs-border);
+  background: color-mix(in srgb, var(--rs-assistant-user-bg) 96%, transparent);
+  border: 1px solid var(--rs-border) !important;
   font-size: .76rem;
   white-space: normal;
+  text-align: left;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] button:hover {
+  background: var(--rs-subtle) !important;
+  background: color-mix(in srgb, var(--rs-subtle) 96%, transparent) !important;
+  border-color: var(--rs-primary) !important;
+  box-shadow: var(--rs-shadow);
+  transform: translateY(-1px);
+}
+.st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] button:focus-visible {
+  outline: 2px solid var(--rs-focus-ring) !important;
+  outline-offset: 2px;
 }
 .st-key-rs_assistant_expand button,
 .st-key-rs_assistant_close button {
   width: 32px;
   min-height: 32px !important;
   padding: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  color: #FFFFFF !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: 9px !important;
+  background: var(--rs-card) !important;
+  background: color-mix(in srgb, var(--rs-card) 90%, transparent) !important;
+  color: var(--rs-text) !important;
   font-size: 1.1rem;
 }
 .st-key-rs_drawer_header .st-key-rs_assistant_expand button:hover,
 .st-key-rs_drawer_header .st-key-rs_assistant_close button:hover {
-  background: rgba(255,255,255,.14) !important;
-  color: #FFFFFF !important;
+  background: var(--rs-subtle) !important;
+  color: var(--rs-text) !important;
+  border-color: var(--rs-primary) !important;
 }
 .st-key-rs_assistant_send button {
   min-height: 2.7rem;
   border-radius: 999px;
-  background: var(--rs-violet) !important;
-  border-color: var(--rs-violet) !important;
+  background: var(--rs-subtle) !important;
+  color: var(--rs-text) !important;
+  border: 1px solid var(--rs-border) !important;
 }
 .st-key-rs_drawer [data-testid="stTextInput"] input {
   min-height: 2.7rem;
   border-radius: 999px;
   padding-left: 14px;
+  color: var(--rs-text);
+  background: var(--rs-card);
+  background: color-mix(in srgb, var(--rs-card) 98%, transparent);
+  border-color: var(--rs-border);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 @keyframes rs-drawer-in {
   from { opacity: .8; transform: translateX(28px); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes rs-launcher-pulse {
-  0%, 100% { box-shadow: 0 8px 24px rgba(86,75,210,.34); }
-  50% { box-shadow: 0 8px 32px rgba(86,75,210,.58); }
+  0%, 100% { box-shadow: var(--rs-shadow); }
+  50% { box-shadow: var(--rs-shadow-strong); }
 }
 
 /* Legacy page classes retained and restyled for pages not yet redesigned. */
@@ -701,8 +771,13 @@ hr, [data-testid="stDivider"] {
     transition-duration: .01ms !important;
   }
   .st-key-rs_assistant_launcher [data-testid="stButton"] button,
-  .st-key-rs_drawer {
+  .st-key-rs_drawer,
+  .st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] button,
+  .st-key-rs_assistant_launcher [data-testid="stButton"] button:hover,
+  .st-key-rs_assistant_suggestions [class*="st-key-rs_assistant_suggestion_"] button:hover {
     animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }
 @media (max-width: 760px) {
@@ -714,15 +789,15 @@ hr, [data-testid="stDivider"] {
     top: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    max-width: 100vw !important;
+    left: auto !important;
+    width: min(420px, 92vw) !important;
+    max-width: 92vw !important;
     height: 100vh !important;
     height: 100dvh !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
-    border-left: 0 !important;
-    box-shadow: none !important;
+    border-left: 1px solid var(--rs-border) !important;
+    box-shadow: var(--rs-shadow-strong) !important;
   }
   .st-key-rs_drawer_messages {
     max-height: calc(100vh - 190px);

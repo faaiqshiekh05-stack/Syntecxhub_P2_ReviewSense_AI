@@ -5,10 +5,11 @@ import streamlit as st
 
 
 SUGGESTED_QUESTIONS = (
-    "Which product has the most negative reviews?",
-    "Summarize this batch.",
-    "What are the biggest customer complaints?",
-    "What are customers saying about product quality?",
+    "Explain sentiment analysis.",
+    "What is aspect-based sentiment analysis?",
+    "How does ReviewSense AI work?",
+    "Explain product review insights.",
+    "What does BERT contribute?",
 )
 
 WELCOME_MESSAGE = (
@@ -153,7 +154,8 @@ def render_assistant(api_url, auth_headers, handle_unauthorized):
                       <span class="rs-assistant-avatar">✦</span>
                       <span class="rs-assistant-title">
                         <strong>AI Assistant</strong>
-                        <small>Your intelligent analytics companion</small>
+                        <small class="rs-assistant-status">Ready</small>
+                        <small class="rs-assistant-note">Answers come from the configured LLM and your stored data.</small>
                       </span>
                     </div>
                     """,
@@ -188,15 +190,16 @@ def render_assistant(api_url, auth_headers, handle_unauthorized):
                     {"role": "assistant", "content": WELCOME_MESSAGE}
                 )
                 st.markdown("**Suggested questions**")
-                for index, question in enumerate(SUGGESTED_QUESTIONS):
-                    if st.button(
-                        question,
-                        key=f"rs_assistant_suggestion_{index}",
-                        type="secondary",
-                        use_container_width=True,
-                        disabled=pending_message is not None,
-                    ):
-                        selected_question = question
+                with st.container(key="rs_assistant_suggestions"):
+                    for index, question in enumerate(SUGGESTED_QUESTIONS):
+                        if st.button(
+                            question,
+                            key=f"rs_assistant_suggestion_{index}",
+                            type="secondary",
+                            width="content",
+                            disabled=pending_message is not None,
+                        ):
+                            selected_question = question
             else:
                 for item in chat_messages:
                     render_chat_message(item)
