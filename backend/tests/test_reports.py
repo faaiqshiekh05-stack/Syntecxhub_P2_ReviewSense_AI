@@ -189,6 +189,122 @@ def test_reports_summary_calculates_metrics_and_product_sentiment(client, db_eng
     llm_mock.assert_not_called()
 
 
+def test_dashboard_product_sentiment_auth_scope_order_low_sample_and_batch_filter(
+    client, db_engine
+):
+    assert client.get("/dashboard/product-sentiment").status_code == 401
+
+    user_a_id, headers_a = register_and_login(client, "User A", "dashboard-a@example.com")
+    user_b_id, headers_b = register_and_login(client, "User B", "dashboard-b@example.com")
+
+    first_batch = add_batch_reviews(
+        db_engine,
+        user_a_id,
+        "dashboard-first.csv",
+        [
+            ("Alpha review 1", "Positive", "Alpha", None),
+            ("Alpha review 2", "Positive", "Alpha", None),
+            ("Alpha review 3", "Negative", "Alpha", None),
+            ("Alpha review 4", "Neutral", "Alpha", None),
+            ("Alpha review 5", "Positive", "Alpha", None),
+            ("Beta review 1", "Negative", "Beta", None),
+            ("Beta review 2", "Positive", "Beta", None),
+            ("Beta review 3", "Neutral", "Beta", None),
+            ("Beta review 4", "Negative", "Beta", None),
+            ("Beta review 5", "Positive", "Beta", None),
+            ("Gamma review 1", "Positive", "Gamma", None),
+            ("Gamma review 2", "Negative", "Gamma", None),
+            ("Gamma review 3", "Neutral", "Gamma", None),
+            ("Gamma review 4", "Positive", "Gamma", None),
+            ("Delta review 1", "Positive", "Delta", None),
+            ("Delta review 2", "Negative", "Delta", None),
+            ("Delta review 3", "Neutral", "Delta", None),
+            ("Epsilon review 1", "Positive", "Epsilon", None),
+            ("Epsilon review 2", "Negative", "Epsilon", None),
+            ("Zeta review", "Positive", "Zeta", None),
+        ],
+    )
+    second_batch = add_batch_reviews(
+        db_engine,
+        user_a_id,
+        "dashboard-second.csv",
+        [
+            ("Second batch review 1", "Positive", "Batch Only", None),
+            ("Second batch review 2", "Neutral", "Batch Only", None),
+            ("Unnamed review 1", "Positive", None, None),
+            ("Unnamed review 2", "Negative", "", None),
+        ],
+    )
+    with db_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE reviews SET product_name = NULL WHERE review_text = :review_text"),
+            {"review_text": "Unnamed review 1"},
+        )
+    add_batch_reviews(
+        db_engine,
+        user_b_id,
+        "dashboard-private.csv",
+        [
+            (f"Private review {index}", "Negative", "Private Product", None)
+            for index in range(7)
+        ],
+    )
+
+    response = client.get("/dashboard/product-sentiment", headers=headers_a)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["batch_id"] is None
+    assert [product["product_name"] for product in body["products"]] == [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Batch Only",
+    ]
+    assert all(product["product_name"] != "Private Product" for product in body["products"])
+    assert "Alpha review 1" not in response.text
+    assert body["products"][0] == {
+        "product_name": "Alpha",
+        "total": 5,
+        "positive": 3,
+        "negative": 1,
+        "neutral": 1,
+        "avg_polarity": 0.0,
+        "low_sample": False,
+    }
+    assert body["products"][2]["low_sample"] is True
+
+    filtered = client.get(
+        f"/dashboard/product-sentiment?batch_id={first_batch}",
+        headers=headers_a,
+    )
+    assert filtered.status_code == 200
+    assert filtered.json()["batch_id"] == first_batch
+    assert [product["product_name"] for product in filtered.json()["products"]] == [
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "Delta",
+        "Epsilon",
+    ]
+
+    second_batch_filtered = client.get(
+        f"/dashboard/product-sentiment?batch_id={second_batch}",
+        headers=headers_a,
+    )
+    assert second_batch_filtered.status_code == 200
+    assert [
+        (product["product_name"], product["total"])
+        for product in second_batch_filtered.json()["products"]
+    ] == [("Batch Only", 2), ("Unnamed product", 2)]
+
+    other_user_batch = client.get(
+        f"/dashboard/product-sentiment?batch_id={second_batch}",
+        headers=headers_b,
+    )
+    assert other_user_batch.status_code == 404
+
+
 def test_reports_summary_isolates_users_and_rejects_foreign_batch(client, db_engine, monkeypatch):
     user_a_id, headers_a = register_and_login(client, "User A", "a@example.com")
     user_b_id, headers_b = register_and_login(client, "User B", "b@example.com")

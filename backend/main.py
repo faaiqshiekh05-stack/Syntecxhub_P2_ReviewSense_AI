@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy.orm import Session, joinedload, load_only
-from sqlalchemy import func, inspect as sqlalchemy_inspect, text as sqlalchemy_text
+from sqlalchemy import case, func, inspect as sqlalchemy_inspect, text as sqlalchemy_text
 from database import SessionLocal, engine, get_db
 from scraper import scrape_reviews
 import models
@@ -271,6 +271,67 @@ def get_dashboard_metrics(
         "batch_count":         batch_count,
         "daily_data":          daily_data
     }
+
+@app.get("/dashboard/product-sentiment")
+def get_dashboard_product_sentiment(
+    batch_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    if batch_id is not None:
+        batch = db.query(models.Batch).filter(
+            models.Batch.id == batch_id,
+            models.Batch.user_id == current_user.id,
+        ).first()
+        if not batch:
+            raise HTTPException(status_code=404, detail="Batch not found")
+
+    product_name = func.coalesce(
+        func.nullif(func.trim(models.Review.product_name), ""),
+        "Unnamed product",
+    )
+    product_rows = db.query(
+        product_name.label("product_name"),
+        func.count(models.Review.id).label("total"),
+        func.sum(case(
+            (models.SentimentResult.sentiment_label == "Positive", 1),
+            else_=0,
+        )).label("positive"),
+        func.sum(case(
+            (models.SentimentResult.sentiment_label == "Negative", 1),
+            else_=0,
+        )).label("negative"),
+        func.sum(case(
+            (models.SentimentResult.sentiment_label == "Neutral", 1),
+            else_=0,
+        )).label("neutral"),
+        func.avg(models.SentimentResult.polarity).label("avg_polarity"),
+    ).join(
+        models.SentimentResult,
+        models.SentimentResult.review_id == models.Review.id,
+    ).filter(
+        models.Review.user_id == current_user.id,
+    )
+    if batch_id is not None:
+        product_rows = product_rows.filter(models.Review.batch_id == batch_id)
+
+    products = []
+    for row in product_rows.group_by(product_name).order_by(
+        func.count(models.Review.id).desc(),
+        product_name.asc(),
+    ).limit(5).all():
+        total = int(row.total)
+        products.append({
+            "product_name": row.product_name,
+            "total": total,
+            "positive": int(row.positive or 0),
+            "negative": int(row.negative or 0),
+            "neutral": int(row.neutral or 0),
+            "avg_polarity": round(float(row.avg_polarity or 0.0), 4),
+            "low_sample": total < 5,
+        })
+
+    return {"products": products, "batch_id": batch_id}
 
 # ----------------------------
 # 🔍 SINGLE ANALYZE

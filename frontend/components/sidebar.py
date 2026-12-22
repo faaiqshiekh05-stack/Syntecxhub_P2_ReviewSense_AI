@@ -34,6 +34,8 @@ def _sign_out():
     st.session_state["selected_batch_id"] = None
     st.session_state["selected_batch_name"] = "All Data"
     st.session_state["chat_messages"] = []
+    st.session_state["assistant_open"] = False
+    st.session_state["assistant_pending_message"] = None
     st.rerun()
 
 

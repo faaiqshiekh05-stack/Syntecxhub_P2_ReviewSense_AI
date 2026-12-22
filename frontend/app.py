@@ -8,9 +8,19 @@ from datetime import datetime
 from langdetect import detect
 from deep_translator import GoogleTranslator
 
+from components.assistant import render_assistant, render_chat_message, submit_chat_message
+from components.dashboard import render_dashboard
 from components.header import render_header
 from components.sidebar import render_sidebar
 from components.styles import apply_styles
+from components.theme import (
+    get_theme_tokens,
+    hex_rgba,
+    initialize_theme_state,
+    plotly_layout,
+    resolve_theme,
+    sentiment_colors,
+)
 
 st.set_page_config(page_title="ReviewSense AI", page_icon="🧠", layout="wide", initial_sidebar_state="expanded")
 
@@ -21,46 +31,52 @@ CATEGORIES = ["General","Electronic Devices","Electronic Accessories","TV & Home
 
 for k,v in {'enable_translation':True,'ban_threshold':-30,'logged_in':False,'user_name':"",
     'user_id':None,'access_token':None,'chat_messages':[],'selected_batch_id':None,'selected_batch_name':"All Data",
-    'active_menu':"Dashboard"}.items():
+    'active_menu':"Dashboard",'assistant_open':False,'assistant_pending_message':None}.items():
     if k not in st.session_state: st.session_state[k]=v
 
-apply_styles()
+THEME_MODE = initialize_theme_state()
+CURRENT_THEME = resolve_theme(THEME_MODE, st.context.cookies)
+THEME_COLORS = get_theme_tokens(CURRENT_THEME)
+apply_styles(THEME_MODE)
 
 # ═══════════════════════════════════════════════════════════
 #  HELPERS
 # ═══════════════════════════════════════════════════════════
-CC  = {'Positive':'#059669','Negative':'#E11D48','Neutral':'#D97706'}
-PLT = dict(paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',
-           font=dict(family='Inter',color='#64748b'),margin=dict(t=16,b=16,l=16,r=16))
+CC = sentiment_colors(CURRENT_THEME)
 
 def spie(df,col='sentiment'):
     fig=px.pie(df,names=col,color=col,color_discrete_map=CC,hole=0.52)
-    fig.update_layout(**PLT,showlegend=True,
-        legend=dict(orientation='h',yanchor='bottom',y=-0.28,font=dict(color='#64748b',size=11)))
+    fig.update_layout(
+        showlegend=True,
+        legend=dict(orientation='h',yanchor='bottom',y=-0.28,font=dict(size=11)),
+        margin=dict(t=16,b=16,l=16,r=16),
+    )
     fig.update_traces(textposition='inside',textinfo='percent+label',
         textfont=dict(size=11,color='white'),
-        marker=dict(line=dict(color='#FFFFFF',width=3)))
-    return fig
+        marker=dict(line=dict(color=THEME_COLORS["card"],width=3)))
+    return plotly_layout(fig, CURRENT_THEME)
 
 def sbar(df,col='sentiment'):
     c=df[col].value_counts().reset_index(); c.columns=[col,'count']
     fig=px.bar(c,x=col,y='count',color=col,color_discrete_map=CC,text='count')
-    fig.update_layout(**PLT,showlegend=False,bargap=0.35,
-        xaxis=dict(showgrid=False,color='#475569',tickfont=dict(size=11)),
-        yaxis=dict(gridcolor='rgba(124,58,237,0.08)',color='#475569',tickfont=dict(size=10)))
+    fig.update_layout(showlegend=False,bargap=0.35,
+        xaxis=dict(showgrid=False,tickfont=dict(size=11)),
+        yaxis=dict(tickfont=dict(size=10)))
     fig.update_traces(textposition='outside',marker_line_width=0,
-        textfont=dict(color='#94a3b8',size=11))
-    return fig
+        textfont=dict(color=THEME_COLORS["muted"],size=11))
+    return plotly_layout(fig, CURRENT_THEME)
 
 def area_chart(df,x,y):
-    fig=px.area(df,x=x,y=y,markers=True,color_discrete_sequence=['#7c3aed'])
-    fig.update_layout(**PLT,
-        xaxis=dict(showgrid=False,color='#475569'),
-        yaxis=dict(gridcolor='rgba(124,58,237,0.08)',color='#475569'))
-    fig.update_traces(fill='tozeroy',    fillcolor='rgba(79,70,229,0.10)',
-    line=dict(color='#4F46E5',width=2.5),
-    marker=dict(color='#4F46E5',size=5,line=dict(color='#FFFFFF',width=2)))
-    return fig
+    color = THEME_COLORS["primary"]
+    fig=px.area(df,x=x,y=y,markers=True,color_discrete_sequence=[color])
+    fig.update_layout(xaxis=dict(showgrid=False))
+    fig.update_traces(
+        fill='tozeroy',
+        fillcolor=hex_rgba(color, .10),
+        line=dict(color=color,width=2.5),
+        marker=dict(color=color,size=5,line=dict(color=THEME_COLORS["card"],width=2)),
+    )
+    return plotly_layout(fig, CURRENT_THEME)
 
 def api(endpoint,method='GET',**kw):
     try:
@@ -85,6 +101,8 @@ def handle_unauthorized():
     st.session_state['user_name']=""; st.session_state['user_id']=None
     st.session_state['selected_batch_id']=None
     st.session_state['selected_batch_name']="All Data"
+    st.session_state['assistant_open']=False
+    st.session_state['assistant_pending_message']=None
     st.session_state['auth_message']="Your session expired or was not authorized. Please sign in again."
     st.rerun()
 
@@ -259,55 +277,27 @@ def show_auth():
 # ═══════════════════════════════════════════════════════════
 def show_main():
     render_sidebar()
+    render_assistant(API_URL, auth_headers, handle_unauthorized)
     menu=st.session_state.get("active_menu", "Dashboard")
 
     # ══════════════════════════════════════════
     #  DASHBOARD
     # ══════════════════════════════════════════
     if "Dashboard" in menu:
-        phdr("🚀","Sentiment Dashboard","Live overview of all review intelligence")
-        if st.session_state['selected_batch_id']:
-            st.info(f"🔍 Filtered: **{st.session_state['selected_batch_name']}**")
-        m=get_metrics(st.session_state['selected_batch_id'])
-        if m:
-            # KPI Row
-            c1,c2,c3,c4=st.columns(4)
-            with c1:
-                st.metric("📝 Total Reviews", m["total_reviews"])
-            with c2:
-                st.metric("📦 Batches", m["total_batches"])
-            with c3:
-                st.metric("📈 Avg Polarity", m["avg_polarity"])
-            with c4:
-                pos=m["sentiment_breakdown"].get("Positive",0)
-                tot=m["total_reviews"] or 1
-                st.metric("😊 Positive Rate", f"{round(pos/tot*100,1)}%", f"{pos} reviews")
-
-            sdiv("TREND & DISTRIBUTION")
-            c1,c2=st.columns([1.3,1])
-            with c1:
-                st.markdown('<div class="panel"><div class="panel-title">Reviews Over Last 7 Days</div>',unsafe_allow_html=True)
-                dd=pd.DataFrame(m["daily_data"])
-                st.plotly_chart(area_chart(dd,"date","count"),use_container_width=True)
-                st.markdown('</div>',unsafe_allow_html=True)
-            with c2:
-                st.markdown('<div class="panel"><div class="panel-title">Sentiment Split</div>',unsafe_allow_html=True)
-                bd=m["sentiment_breakdown"]
-                pie_df=pd.DataFrame({"Sentiment":list(bd.keys()),"Count":list(bd.values())})
-                st.plotly_chart(spie(pie_df,'Sentiment'),use_container_width=True)
-                st.markdown('</div>',unsafe_allow_html=True)
-
-            sdiv("REVIEW SOURCES")
-            s1,s2,s3=st.columns(3)
-            s1.metric("🔎 Single Reviews",m["single_count"])
-            s2.metric("📂 Batch Reviews",m["batch_count"])
-            s3.metric("🌐 Scraped Reviews",m.get("scraped_count",0))
-        else:
-            st.markdown("""<div style="text-align:center;padding:60px 20px;">
-                <div style="font-size:3rem;margin-bottom:14px;">⚡</div>
-                <div style="font-size:1.1rem;font-weight:600;color:#475569;margin-bottom:8px;">Backend Not Connected</div>
-                <div style="font-size:0.85rem;color:#334155;">Start FastAPI on port 8000 then refresh</div>
-            </div>""",unsafe_allow_html=True)
+        phdr("🚀","Sentiment Dashboard","Overview of sentiment and review activity")
+        selected_batch_id = st.session_state.get("selected_batch_id")
+        metrics = get_metrics(selected_batch_id)
+        product_endpoint = "/dashboard/product-sentiment"
+        if selected_batch_id:
+            product_endpoint += f"?batch_id={selected_batch_id}"
+        product_payload = api(product_endpoint)
+        render_dashboard(
+            metrics,
+            product_payload,
+            selected_batch_id,
+            st.session_state.get("selected_batch_name", "Selected batch"),
+            CURRENT_THEME,
+        )
 
     # ══════════════════════════════════════════
     #  SINGLE ANALYSIS
@@ -373,15 +363,17 @@ def show_main():
                 with ca:
                     st.markdown('<div class="panel"><div class="panel-title">Score Breakdown</div>',unsafe_allow_html=True)
                     fig=go.Figure()
+                    plot_colors=get_theme_tokens(CURRENT_THEME)
                     fig.add_trace(go.Bar(name='Polarity',x=['Polarity'],y=[pol],
-                        marker=dict(color='#7c3aed',line=dict(width=0)),text=[round(pol,3)],textposition='outside'))
+                        marker=dict(color=plot_colors["violet"],line=dict(width=0)),text=[round(pol,3)],textposition='outside'))
                     fig.add_trace(go.Bar(name='Confidence',x=['Confidence'],y=[conf],
-                        marker=dict(color='#06b6d4',line=dict(width=0)),text=[round(conf,3)],textposition='outside'))
-                    fig.update_layout(**PLT,height=160,showlegend=True,bargap=0.5,
-                        legend=dict(font=dict(color='#64748b',size=10)),
-                        yaxis=dict(range=[-1,1.2],gridcolor='rgba(124,58,237,0.08)',color='#475569'),
-                        xaxis=dict(showgrid=False,color='#475569'))
-                    fig.update_traces(textfont=dict(color='#94a3b8',size=11))
+                        marker=dict(color=plot_colors["blue"],line=dict(width=0)),text=[round(conf,3)],textposition='outside'))
+                    fig.update_layout(height=160,showlegend=True,bargap=0.5,
+                        legend=dict(font=dict(size=10)),
+                        yaxis=dict(range=[-1,1.2]),
+                        xaxis=dict(showgrid=False))
+                    fig.update_traces(textfont=dict(color=plot_colors["muted"],size=11))
+                    plotly_layout(fig, CURRENT_THEME)
                     st.plotly_chart(fig,use_container_width=True)
                     st.markdown('</div>',unsafe_allow_html=True)
                 with cb:
@@ -591,6 +583,7 @@ def show_main():
     # ══════════════════════════════════════════
     elif "Aspect Analysis" in menu:
         phdr("📊","Aspect-Based Sentiment","Deep dive into what customers feel about each product dimension")
+        plot_colors=get_theme_tokens(CURRENT_THEME)
 
         ASPECTS={
             "🔋 Battery":  (["battery","charge","power","mah","drain"],"#f59e0b"),
@@ -623,30 +616,33 @@ def show_main():
                     r=[(s+1)/2 for s in radar_df['Score'].tolist()],
                     theta=radar_df['Aspect'].tolist(),
                     fill='toself',name='Sentiment',
-                    line=dict(color='#7c3aed',width=2),
-                    fillcolor='rgba(124,58,237,0.12)',
-                    marker=dict(color='#a78bfa',size=7)
+                    line=dict(color=plot_colors["violet"],width=2),
+                    fillcolor=hex_rgba(plot_colors["violet"], .12),
+                    marker=dict(color=plot_colors["primary"],size=7)
                 ))
-                fig.update_layout(**PLT,height=340,
+                fig.update_layout(height=340,
                     polar=dict(
-                        radialaxis=dict(visible=True,range=[0,1],tickfont=dict(color='#475569',size=9),
-                            gridcolor='rgba(124,58,237,0.12)',linecolor='rgba(124,58,237,0.12)'),
-                        angularaxis=dict(tickfont=dict(color='#94a3b8',size=11),
-                            gridcolor='rgba(124,58,237,0.1)',linecolor='rgba(124,58,237,0.15)'),
-                        bgcolor='rgba(0,0,0,0)'
+                        radialaxis=dict(visible=True,range=[0,1],tickfont=dict(size=9)),
+                        angularaxis=dict(tickfont=dict(size=11)),
                     ),showlegend=False)
+                plotly_layout(fig, CURRENT_THEME)
                 c1,c2=st.columns([1,1.4])
                 with c1: st.plotly_chart(fig,use_container_width=True)
                 with c2:
                     sdiv("BAR BREAKDOWN")
                     fig2=px.bar(adf.sort_values("Score"),y="Aspect",x="Score",orientation='h',
-                        color="Score",color_continuous_scale=[[0,"#ef4444"],[0.5,"#f59e0b"],[1,"#10b981"]],
+                        color="Score",color_continuous_scale=[
+                            [0,plot_colors["negative"]],
+                            [0.5,plot_colors["neutral"]],
+                            [1,plot_colors["positive"]],
+                        ],
                         range_x=[-1,1],range_color=[-1,1])
-                    fig2.update_layout(**PLT,height=300,coloraxis_showscale=False,
+                    fig2.update_layout(height=300,coloraxis_showscale=False,
                         xaxis=dict(tickvals=[-1,-0.5,0,0.5,1],ticktext=["−1","−0.5","0","0.5","1"],
-                            gridcolor='rgba(124,58,237,0.08)',color='#475569'),
-                        yaxis=dict(showgrid=False,color='#94a3b8'))
+                            showgrid=True),
+                        yaxis=dict(showgrid=False))
                     fig2.update_traces(marker_line_width=0)
+                    plotly_layout(fig2, CURRENT_THEME)
                     st.plotly_chart(fig2,use_container_width=True)
 
                 sdiv("ASPECT CARDS")
@@ -687,18 +683,16 @@ def show_main():
             fig.add_trace(go.Scatterpolar(
                 r=[(s+1)/2 for _,s,_,_ in demo_asp],
                 theta=[a for a,_,_,_ in demo_asp],
-                fill='toself',line=dict(color='#7c3aed',width=2),
-                fillcolor='rgba(124,58,237,0.12)',
-                marker=dict(color='#a78bfa',size=7)
+                fill='toself',line=dict(color=plot_colors["violet"],width=2),
+                fillcolor=hex_rgba(plot_colors["violet"], .12),
+                marker=dict(color=plot_colors["primary"],size=7)
             ))
-            fig.update_layout(**PLT,height=340,
+            fig.update_layout(height=340,
                 polar=dict(
-                    radialaxis=dict(visible=True,range=[0,1],tickfont=dict(color='#475569',size=9),
-                        gridcolor='rgba(124,58,237,0.12)',linecolor='rgba(124,58,237,0.12)'),
-                    angularaxis=dict(tickfont=dict(color='#94a3b8',size=11),
-                        gridcolor='rgba(124,58,237,0.1)',linecolor='rgba(124,58,237,0.15)'),
-                    bgcolor='rgba(0,0,0,0)'
+                    radialaxis=dict(visible=True,range=[0,1],tickfont=dict(size=9)),
+                    angularaxis=dict(tickfont=dict(size=11)),
                 ),showlegend=False)
+            plotly_layout(fig, CURRENT_THEME)
             sdiv("ASPECT RADAR — Demo Data")
             c1,c2=st.columns([1,1.4])
             with c1: st.plotly_chart(fig,use_container_width=True)
@@ -840,9 +834,8 @@ def show_main():
                     fig=px.scatter(scatter_df,x='avg_polarity',y='review_count',color='top_sentiment',
                         size='review_count',hover_data=['product'],color_discrete_map=CC,
                         labels={'avg_polarity':'Average Polarity','review_count':'Review Count'})
-                    fig.update_layout(**PLT,height=280,
-                        xaxis=dict(gridcolor='rgba(124,58,237,0.08)',color='#475569'),
-                        yaxis=dict(gridcolor='rgba(124,58,237,0.08)',color='#475569'))
+                    fig.update_layout(height=280)
+                    plotly_layout(fig, CURRENT_THEME)
                     st.plotly_chart(fig,use_container_width=True)
             else: st.warning("No reviews found.")
         else:
@@ -1125,38 +1118,13 @@ def show_main():
     elif "AI Chatbot" in menu:
         phdr("💬","ReviewSense AI Chatbot","Ask questions about your review data")
         for item in st.session_state['chat_messages']:
-            with st.chat_message(item['role']):
-                st.markdown(item['content'])
+            render_chat_message(item)
 
         message=st.chat_input("Ask about your customer reviews…")
         if message:
-            previous_messages=st.session_state['chat_messages'][-10:]
-            st.session_state['chat_messages'].append({"role":"user","content":message})
-            with st.chat_message("user"):
-                st.markdown(message)
-            try:
-                response=requests.post(
-                    f"{API_URL}/chat",
-                    json={
-                        "message":message,
-                        "history":previous_messages,
-                        "batch_id":st.session_state['selected_batch_id'],
-                    },
-                    headers=auth_headers(),
-                    timeout=35,
-                )
-                if response.status_code==401:
-                    handle_unauthorized()
-                elif response.status_code==503:
-                    st.warning("AI is not configured. Add LLM_API_KEY to backend/.env.")
-                elif response.status_code==200:
-                    answer=response.json().get("answer","")
-                    st.session_state['chat_messages'].append({"role":"assistant","content":answer})
-                    st.rerun()
-                else:
-                    st.warning("The chatbot is temporarily unavailable.")
-            except requests.RequestException:
-                st.warning("Could not reach the chatbot service. Please try again.")
+            result=submit_chat_message(message,API_URL,auth_headers(),handle_unauthorized)
+            if result is not None:
+                st.rerun()
 
     elif "Dataset Intelligence" in menu:
         phdr("🧠","Dataset Intelligence","Review data quality in your own review dataset")

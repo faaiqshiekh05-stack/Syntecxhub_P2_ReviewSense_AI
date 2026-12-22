@@ -279,13 +279,13 @@ SECRET_KEY=your_secret_key_here
 
 ## 👨‍💻 Author
 
-**Mamoon Xeikh**
+**Faaiq Qaisar**
 
-- 🎓 ADP Computing — Riphah International College
-- 💼 AI Engineering Intern @ Syntecxhub , CodeAlpha & Decodelabs
-- 🐙 GitHub: [@mamoonxeikh-byte](https://github.com/mamoonxeikh-byte)
-- 💼 LinkedIn: [Connect with me](www.linkedin.com/in/muhammad-mamoon-14a69a340)
-
+- 🎓 BS Computer Science (Post-ADP) — University of Education Lahore
+- 💼 Data Analyst | Aspiring AI & Machine Learning Engineer
+- 🚀 Internships: Qwetrum, Codiora House, DecodeLabs & FlyRank AI
+- 🐙 GitHub: [@faaiqshiekh05-stack](https://github.com/faaiqshiekh05-stack)
+- 💼 LinkedIn: [Connect with me](https://www.linkedin.com/in/faaiq-sheikh-934262299/)
 ---
 
 ## 📄 License
