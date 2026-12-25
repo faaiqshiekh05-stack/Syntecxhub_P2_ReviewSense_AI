@@ -12,6 +12,7 @@ from components.assistant import render_assistant, render_chat_message, submit_c
 from components.dashboard import render_dashboard
 from components.gallery import render_gallery
 from components.header import render_header
+from components.review_detective import render_review_detective
 from components.sidebar import render_sidebar
 from components.styles import apply_styles
 from components.theme import (
@@ -1812,6 +1813,9 @@ def show_main():
                         st.warning(result["ai_error"])
         except requests.RequestException:
             st.warning("Could not reach the Model Performance service. Please try again.")
+
+    elif menu == "Review Detective":
+        render_review_detective(API_URL, auth_headers, handle_unauthorized)
 
 # ── ROUTER ──
 if not st.session_state['logged_in']:

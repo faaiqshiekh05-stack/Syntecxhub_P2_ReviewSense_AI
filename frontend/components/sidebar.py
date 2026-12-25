@@ -15,6 +15,7 @@ NAV_GROUPS = (
             "Product Quality Inspector",
             "Customer Journey",
             "Innovation Suggestions",
+            "Review Detective",
         ),
     ),
     (

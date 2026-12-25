@@ -25,6 +25,7 @@ PAGE_DESCRIPTIONS = {
     "Dataset Intelligence": "Understand dataset coverage and data quality.",
     "Settings": "Configure preferences for this ReviewSense workspace.",
     "AI Chatbot": "Ask questions grounded in your review data.",
+    "Review Detective": "Review evidence and AI-suggested causes tied to cited reviews.",
 }
 
 
