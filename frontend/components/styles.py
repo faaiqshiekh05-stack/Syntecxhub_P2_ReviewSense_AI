@@ -512,6 +512,45 @@ hr, [data-testid="stDivider"] {
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
+.st-key-rs_asst_voice_component {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 4px 18px 0;
+}
+.rs-asst-voice-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-height: 36px;
+}
+.rs-asst-voice-button {
+  min-height: 2rem;
+  padding: .3rem .75rem;
+  border: 1px solid var(--rs-border);
+  border-radius: 999px;
+  color: var(--rs-text);
+  background: var(--rs-card);
+  font: inherit;
+  font-size: .76rem;
+  cursor: pointer;
+}
+.rs-asst-voice-button:hover {
+  border-color: var(--rs-primary);
+  background: var(--rs-subtle);
+}
+.rs-asst-voice-button:focus-visible {
+  outline: 2px solid var(--rs-focus-ring);
+  outline-offset: 2px;
+}
+.rs-asst-voice-button[hidden] {
+  display: none !important;
+}
+.rs-asst-voice-status {
+  color: var(--rs-muted);
+  font-size: .72rem;
+  line-height: 1.35;
+}
 .st-key-rs_assistant_form [data-testid="stVerticalBlock"] {
   flex-direction: column;
   align-items: stretch;

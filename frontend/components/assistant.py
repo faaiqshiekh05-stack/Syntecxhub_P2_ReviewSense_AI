@@ -18,6 +18,132 @@ WELCOME_MESSAGE = (
     "your data."
 )
 
+_VOICE_COMPONENT_HTML = """
+<div class="rs-asst-voice-controls">
+  <button class="rs-asst-voice-button rs-asst-speak" type="button" hidden>Speak</button>
+  <button class="rs-asst-voice-button rs-asst-listen" type="button" hidden>Listen</button>
+  <span class="rs-asst-voice-status" role="status" aria-live="polite"></span>
+</div>
+"""
+
+_VOICE_COMPONENT_JS = """
+export default function(component) {
+  const { data, parentElement, setStateValue } = component;
+  const root = parentElement.querySelector(".rs-asst-voice-controls");
+  if (!root) return;
+
+  const speakButton = root.querySelector(".rs-asst-speak");
+  const listenButton = root.querySelector(".rs-asst-listen");
+  const status = root.querySelector(".rs-asst-voice-status");
+  const recognitionType = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const speechSupported =
+    typeof window.speechSynthesis !== "undefined" &&
+    typeof window.SpeechSynthesisUtterance === "function";
+  const speechText = typeof data?.speech_text === "string" ? data.speech_text : "";
+
+  setStateValue("supports_recognition", Boolean(recognitionType));
+  setStateValue("supports_speech", speechSupported);
+  speakButton.hidden = !recognitionType || root.dataset.recognitionBlocked === "true";
+  listenButton.hidden = !speechSupported || !speechText.trim();
+
+  if (!recognitionType) {
+    status.textContent = "Voice input is not supported in this browser. You can still type.";
+  } else {
+    if (!root._rsAsstRecognition) {
+      const recognition = new recognitionType();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = navigator.language || "en-US";
+      recognition.onstart = () => {
+        root.dataset.listening = "true";
+        root.dataset.recognitionBlocked = "false";
+        root.dataset.voiceError = "";
+        status.textContent = "Listening…";
+        setStateValue("is_listening", true);
+      };
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          if (event.results[index].isFinal) {
+            transcript += event.results[index][0].transcript;
+          }
+        }
+        transcript = transcript.trim();
+        if (transcript) {
+          const nextId = `${Date.now()}-${Number(root.dataset.recognitionSequence || "0") + 1}`;
+          root.dataset.recognitionSequence = String(Number(root.dataset.recognitionSequence || "0") + 1);
+          setStateValue("recognized_text", transcript);
+          setStateValue("recognized_id", nextId);
+        }
+      };
+      recognition.onerror = (event) => {
+        const blocked = ["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error);
+        if (blocked) {
+          root.dataset.recognitionBlocked = "true";
+          status.textContent = "Voice input is not supported in this browser. You can still type.";
+          speakButton.hidden = true;
+        } else if (event.error === "no-speech") {
+          root.dataset.voiceError = "No speech detected. You can still type.";
+          status.textContent = root.dataset.voiceError;
+        } else {
+          root.dataset.voiceError = "Voice input could not be completed. You can still type.";
+          status.textContent = root.dataset.voiceError;
+        }
+        setStateValue("is_listening", false);
+        setStateValue("supports_recognition", !blocked);
+      };
+      recognition.onend = () => {
+        root.dataset.listening = "false";
+        setStateValue("is_listening", false);
+        if (root.dataset.recognitionBlocked !== "true") {
+          status.textContent = root.dataset.voiceError || "";
+        }
+      };
+      root._rsAsstRecognition = recognition;
+    }
+
+    if (root.dataset.listening !== "true" && root.dataset.recognitionBlocked !== "true") {
+      status.textContent = root.dataset.voiceError || "";
+    }
+
+    speakButton.onclick = () => {
+      root.dataset.voiceError = "";
+      status.textContent = "";
+      try {
+        root._rsAsstRecognition.start();
+      } catch (error) {
+        root.dataset.voiceError = "Voice input could not start. You can still type.";
+        status.textContent = root.dataset.voiceError;
+      }
+    };
+  }
+
+  listenButton.textContent = root.dataset.speaking === "true" ? "Stop" : "Listen";
+  listenButton.onclick = () => {
+    if (root.dataset.speaking === "true") {
+      root.dataset.speaking = "false";
+      listenButton.textContent = "Listen";
+      window.speechSynthesis.cancel();
+      setStateValue("is_speaking", false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(speechText);
+    root.dataset.speaking = "true";
+    listenButton.textContent = "Stop";
+    const finishSpeech = () => {
+      root.dataset.speaking = "false";
+      listenButton.textContent = "Listen";
+      setStateValue("is_speaking", false);
+    };
+    utterance.onend = finishSpeech;
+    utterance.onerror = finishSpeech;
+    setStateValue("is_speaking", true);
+    window.speechSynthesis.speak(utterance);
+  };
+}
+"""
 
 def _used_reviews_count(used_reviews):
     if isinstance(used_reviews, int) and not isinstance(used_reviews, bool):
@@ -131,6 +257,30 @@ def _queue_message(message):
     st.rerun()
 
 
+def _on_voice_component_state_change():
+    return None
+
+
+def _render_voice_component(speech_text):
+    voice_component = st.components.v2.component(
+        "reviewsense_assistant_voice",
+        html=_VOICE_COMPONENT_HTML,
+        js=_VOICE_COMPONENT_JS,
+        isolate_styles=False,
+    )
+    return voice_component(
+        key="rs_asst_voice_component",
+        data={"speech_text": speech_text},
+        height=42,
+        on_recognized_text_change=_on_voice_component_state_change,
+        on_recognized_id_change=_on_voice_component_state_change,
+        on_supports_recognition_change=_on_voice_component_state_change,
+        on_supports_speech_change=_on_voice_component_state_change,
+        on_is_listening_change=_on_voice_component_state_change,
+        on_is_speaking_change=_on_voice_component_state_change,
+    )
+
+
 def render_assistant(api_url, auth_headers, handle_unauthorized):
     if not st.session_state.get("assistant_open", False):
         if st.button(
@@ -203,6 +353,26 @@ def render_assistant(api_url, auth_headers, handle_unauthorized):
             else:
                 for item in chat_messages:
                     render_chat_message(item)
+
+        last_answer = next(
+            (
+                item
+                for item in reversed(chat_messages)
+                if item.get("role") == "assistant" and not item.get("is_error")
+            ),
+            None,
+        )
+        voice_state = _render_voice_component(
+            str(last_answer.get("content", "")) if last_answer else ""
+        )
+        recognized_text = voice_state.get("recognized_text")
+        recognized_id = voice_state.get("recognized_id")
+        if recognized_text and recognized_id != st.session_state.get(
+            "rs_asst_last_recognized_id"
+        ):
+            st.session_state["rs_asst_last_recognized_id"] = recognized_id
+            st.session_state["rs_assistant_draft"] = recognized_text
+        st.caption("Uses your browser's speech features.")
 
         with st.form("rs_assistant_form", clear_on_submit=True):
             input_column, send_column = st.columns([5, 1], gap="small")
