@@ -39,7 +39,7 @@ def build_dashboard_insights(metrics, products):
             insights.append(
                 f"{most_negative['product_name']} has the highest negative share among "
                 f"products with 5 or more reviews ({negative_share:.1f}%, "
-                f"{most_negative['negative']} negative reviews)."
+                f"{most_negative['negative']} of {most_negative['total']} reviews)."
             )
 
     daily_data = metrics.get("daily_data") or []
@@ -220,8 +220,8 @@ def render_dashboard(metrics, product_payload, batch_id, batch_name, theme):
 
     if batch_id is not None:
         st.caption(
-            f"Review metrics and product sentiment are for {batch_name}. "
-            "Total Batches remains your account-wide total."
+            f"Review totals, sentiment, product sentiment, and daily activity are for {batch_name}. "
+            "Total Batches remains account-wide."
         )
 
     kpi_columns = st.columns(4, gap="medium")
@@ -243,35 +243,37 @@ def render_dashboard(metrics, product_payload, batch_id, batch_name, theme):
 
     if total_reviews == 0:
         with st.container(border=True):
-            st.markdown("### No reviews yet")
-            st.write("Go to Single Analysis or Batch Processing to add reviews.")
+            st.markdown(
+                "### No reviews yet. Go to Single Analysis or Batch Processing to add reviews."
+            )
             if st.button("Go to Single Analysis", key="dashboard_empty_single_analysis"):
                 st.session_state["active_menu"] = "Single Analysis"
                 st.rerun()
-
-    if total_reviews > 0:
-        with st.container(border=True):
-            st.markdown("### Sentiment Distribution")
-            _render_sentiment_distribution(metrics, theme)
-
-        daily_data = metrics.get("daily_data") or []
-        if daily_data:
-            with st.container(border=True):
-                st.markdown("### Review Activity Timeline")
-                _render_activity(metrics, theme)
-
-        if total_reviews > 0:
-            with st.container(border=True):
-                st.markdown("### Sentiment Comparison")
-                _render_sentiment_comparison(metrics, theme)
-
-        if products:
-            with st.container(border=True):
-                st.markdown("### Top Products by Sentiment")
-                st.caption("Top products by review volume")
-                _render_product_sentiment(product_payload, theme)
-        elif product_unavailable:
+        if product_unavailable:
             st.caption("Product sentiment is unavailable right now.")
+        return
+
+    with st.container(border=True):
+        st.markdown("### Sentiment Distribution")
+        _render_sentiment_distribution(metrics, theme)
+
+    daily_data = metrics.get("daily_data") or []
+    if daily_data:
+        with st.container(border=True):
+            st.markdown("### Review Activity Timeline")
+            _render_activity(metrics, theme)
+
+    with st.container(border=True):
+        st.markdown("### Sentiment Comparison")
+        _render_sentiment_comparison(metrics, theme)
+
+    if products:
+        with st.container(border=True):
+            st.markdown("### Top Products by Sentiment")
+            st.caption("Top products by review volume")
+            _render_product_sentiment(product_payload, theme)
+    elif product_unavailable:
+        st.caption("Product sentiment is unavailable right now.")
 
     with st.container(border=True):
         st.markdown("### Key Insights")
@@ -283,6 +285,3 @@ def render_dashboard(metrics, product_payload, batch_id, batch_name, theme):
             st.caption("No insights yet. Add reviews to see insights.")
 
     _render_report(metrics, products)
-
-    if product_unavailable and total_reviews == 0:
-        st.caption("Product sentiment is unavailable right now.")
