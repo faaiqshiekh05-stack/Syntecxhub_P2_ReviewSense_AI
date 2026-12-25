@@ -279,6 +279,7 @@ def show_auth():
 # ═══════════════════════════════════════════════════════════
 def show_main():
     render_sidebar()
+    model = st.session_state.get("sentiment_model", "TextBlob (Fast)")
     render_assistant(API_URL, auth_headers, handle_unauthorized)
     menu=st.session_state.get("active_menu", "Gallery")
 

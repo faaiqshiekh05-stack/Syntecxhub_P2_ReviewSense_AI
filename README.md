@@ -23,6 +23,7 @@ _Analyze customer reviews in real-time, scrape ecommerce platforms, detect produ
 
 - [Overview](#-overview)
 - [Features](#-features)
+- [Current Gallery and implementation facts](#-current-gallery-and-implementation-facts)
 - [Tech Stack](#-tech-stack)
 - [Project Structure](#-project-structure)
 - [Installation](#-installation)
@@ -36,15 +37,15 @@ _Analyze customer reviews in real-time, scrape ecommerce platforms, detect produ
 
 ## 🚀 Overview
 
-**ReviewSense AI** is a full-stack AI-powered sentiment analysis platform built for ecommerce intelligence. It allows businesses and analysts to:
+**ReviewSense AI** is a full-stack ecommerce review analytics platform. TextBlob computes sentiment polarity and labels; optional configured-LLM features provide chat and written summaries. It allows businesses and analysts to:
 
-- Analyze customer reviews using NLP models
+- Analyze customer reviews with TextBlob sentiment polarity and labels
 - Scrape reviews directly from Daraz, Amazon, AliExpress and more
 - Detect product risks and automatically flag underperforming products
 - Generate product leaderboards with scoring and trend analysis
 - Export ban reports and history to PDF and CSV
 
-Built as part of an AI Engineering internship project, this platform demonstrates end-to-end ML integration with a production-ready REST API backend.
+The app uses a FastAPI backend and a Streamlit frontend.
 
 ---
 
@@ -64,6 +65,41 @@ Built as part of an AI Engineering internship project, this platform demonstrate
 | 📥 **PDF Export**           | Generate professional ban reports with one click                                    |
 | 🔐 **Authentication**       | Secure login & registration system with session management                          |
 | ⚙️ **Settings**             | Configurable ban threshold and translation toggle                                   |
+| 🪩 **Gallery**               | First page after sign-in, with eight capability cards and a Three.js hero fallback  |
+| 💬 **Floating Assistant**    | Shared chat panel with five quick prompts and a Ready status                       |
+
+---
+
+## 🪩 Current Gallery and implementation facts
+
+### Navigation and appearance
+
+- **Gallery** is the first sidebar page and the default page after sign-in. The sidebar contains **19 pages**.
+- The app has matching **Light and Dark palette v3** themes. The Gallery presents **8 capability modules**.
+- The Gallery hero attempts to load Three.js from `cdn.jsdelivr.net` and render a WebGL scene. A static orb remains as the fallback when WebGL or the CDN is unavailable.
+- The floating assistant uses a glass-style panel, five quick prompts, and a **Ready** status. Quick prompts are sent to the configured backend LLM; their answers are not local canned responses.
+
+### Verified counts
+
+| Measure | Verified value |
+| ------- | -------------- |
+| Gallery capability modules | 8 |
+| Sidebar pages | 19 |
+| FastAPI route decorators in `backend/main.py` | 21 |
+| Backend tests passing | 79 |
+
+The backend test count was verified by running `python -m pytest -q` from `backend/`.
+
+### Review-to-insight pipeline and limitations
+
+1. **Input:** a single review, an uploaded batch, or reviews from a supported scraper source.
+2. **Language handling:** Single Analysis detects the input language and can translate non-English text before submitting it.
+3. **Sentiment:** TextBlob polarity is Positive above `0.1`, Negative below `-0.1`, and Neutral otherwise.
+4. **Storage:** the backend stores reviews and their `SentimentResult` records.
+5. **Analytics:** dashboard and report values are derived from stored review data. Aspect Analysis counts matches against seven keyword lists; it is not a learned aspect model.
+6. **Assistant:** when configured, the backend LLM answers questions using the signed-in user's stored review data.
+
+TextBlob is the only sentiment engine currently run by the app. BERT is a comparison label only; it is not loaded or run. The 3D hero requires browser WebGL and CDN access; otherwise the static orb is shown.
 
 ---
 
@@ -246,6 +282,7 @@ SECRET_KEY=your_secret_key_here
 | `GET`    | `/batches/{id}/reviews` | Get reviews for a specific batch   |
 | `DELETE` | `/batches/{id}`         | Delete a batch                     |
 | `GET`    | `/dashboard/metrics`    | Dashboard KPI metrics              |
+| `GET`    | `/dashboard/product-sentiment` | Dashboard product sentiment |
 | `DELETE` | `/history/singles`      | Clear single review history        |
 | `DELETE` | `/history/clear`        | Wipe all history                   |
 
@@ -257,7 +294,7 @@ SECRET_KEY=your_secret_key_here
 
 ### 🚀 Dashboard
 
-> Live metrics, 7-day trend chart and sentiment breakdown donut chart
+> Stored review metrics, a 7-day trend chart and sentiment breakdown donut chart
 
 ### 🔎 Single Analysis
 

@@ -75,6 +75,7 @@ def render_sidebar():
         st.selectbox(
             "",
             ["TextBlob (Fast)", "BERT (Deep Learning)", "GPT-4 (LLM)"],
+            key="sentiment_model",
             label_visibility="collapsed",
         )
         st.caption(
