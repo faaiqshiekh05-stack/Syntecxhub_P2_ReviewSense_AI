@@ -51,22 +51,30 @@ The app uses a FastAPI backend and a Streamlit frontend.
 
 ## ✨ Features
 
-| Feature                     | Description                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| 🔎 **Single Analysis**      | Analyze any review in real-time with sentiment verdict, polarity & confidence score |
-| 📂 **Batch Processing**     | Upload a CSV of reviews and analyze thousands at once                               |
-| 🌐 **Web Scraper**          | Scrape live reviews from Daraz, Amazon, AliExpress, Noon, Flipkart & eBay           |
-| 📊 **Aspect Analysis**      | Radar chart showing sentiment per product dimension (Battery, Quality, Price, etc.) |
-| 📈 **Product Intelligence** | Leaderboard with scoring, star ratings, trend analysis & sentiment mix bars         |
-| 🚫 **Risk Management**      | Auto-flag and ban products below configurable sentiment threshold                   |
-| 📋 **Batch History**        | Browse, filter, load & delete all historical batch analyses                         |
-| 📜 **Audit History**        | Full review audit trail stored in MySQL with CSV export                             |
-| 🌐 **Multi-Language**       | Auto-detects and translates 50+ languages to English before analysis                |
-| 📥 **PDF Export**           | Generate professional ban reports with one click                                    |
-| 🔐 **Authentication**       | Secure login & registration system with session management                          |
-| ⚙️ **Settings**             | Configurable ban threshold and translation toggle                                   |
-| 🪩 **Gallery**               | First page after sign-in, with eight capability cards and a Three.js hero fallback  |
-| 💬 **Floating Assistant**    | Shared chat panel with five quick prompts and a Ready status                       |
+| Feature | Description |
+| --- | --- |
+| 🔎 **Single Analysis** | Analyze one review with the real TextBlob sentiment verdict, polarity and confidence |
+| 📂 **Batch Processing** | Upload a CSV and analyze many reviews at once |
+| 🌐 **Web Scraper** | Scrape and analyze reviews from supported ecommerce pages |
+| 📊 **Aspect Analysis** | Compare keyword matches across seven product dimensions; this is keyword-based, not an aspect-learning model |
+| 📈 **Product Intelligence** | Show product scoring, ratings, trends and sentiment mix |
+| 🗣️ **Voice of Customer** | Summarize themes and real review excerpts from stored reviews |
+| 🔎 **Product Quality Inspector** | Identify defect terms and low-sample product findings from stored evidence |
+| 🧭 **Customer Journey** | Map keyword-defined stages and sentiment patterns from stored reviews |
+| 💡 **Innovation Suggestions** | Generate evidence-backed feature ideas through the configured LLM |
+| 🕵️ **AI Review Detective** | Find matching reviews with `#review_id` evidence and request AI causes cited to real returned review IDs |
+| 🚫 **Risk Management** | Flag products below a configurable sentiment threshold |
+| 📋 **Batch History** | Browse, load and delete the signed-in user's batches |
+| 📜 **Audit History** | Browse history and clear single or complete user data |
+| 📊 **BI Reports** | Generate stored-data summaries and optional AI report text |
+| 🧪 **Model Performance** | Compare stored TextBlob, BERT and GPT-4 labels where available |
+| 🌐 **Multi-Language** | Detect and optionally translate non-English review text |
+| 📥 **PDF Export** | Generate a ban-report PDF for the selected batch |
+| 🔐 **Authentication** | JWT login and per-user data isolation |
+| 🎙️ **Voice Intelligence Assistant** | Browser speech input fills the existing assistant draft; browser speech synthesis reads real assistant answers aloud |
+| 💬 **Floating Assistant** | Shared chat panel with five quick prompts and a `Ready` status |
+| ⚙️ **Settings** | Configurable ban threshold and translation toggle |
+| 🪩 **Gallery** | Default first page after sign-in, with eight capability cards and a Three.js fallback hero |
 
 ---
 
@@ -74,21 +82,30 @@ The app uses a FastAPI backend and a Streamlit frontend.
 
 ### Navigation and appearance
 
-- **Gallery** is the first sidebar page and the default page after sign-in. The sidebar contains **19 pages**.
-- The app has matching **Light and Dark palette v3** themes. The Gallery presents **8 capability modules**.
+- **Gallery** is the first sidebar page and the default page after sign-in. The sidebar contains **20 pages** in this order:
+  1. **OVERVIEW:** Gallery, Dashboard
+  2. **ANALYSIS:** Single Analysis, Batch Processing, Web Scraper
+  3. **INTELLIGENCE:** Aspect Analysis, Product Intelligence, Voice of Customer, Product Quality Inspector, Customer Journey, Innovation Suggestions, Review Detective
+  4. **REPORTING:** Batch History, History, BI Reports, Model Performance
+  5. **MANAGEMENT:** Ban Products, Dataset Intelligence, Settings
+  6. **AI ASSISTANT:** AI Chatbot
+- Gallery remains the default page after sign-in.
+- The app supports **Light, Dark and System** themes. Theme colors come from `frontend/components/theme.py`, and the existing UI tokens are shared by Light and Dark modes. Native Streamlit widgets such as tables, dropdown lists and the file uploader may retain light-looking internals in Dark mode.
+- The Gallery presents **8 capability modules**.
 - The Gallery hero attempts to load Three.js from `cdn.jsdelivr.net` and render a WebGL scene. A static orb remains as the fallback when WebGL or the CDN is unavailable.
-- The floating assistant uses a glass-style panel, five quick prompts, and a **Ready** status. Quick prompts are sent to the configured backend LLM; their answers are not local canned responses.
+- The floating assistant uses a glass-style panel, five quick prompts, and a **Ready** status. Browser speech input and speech synthesis are optional and depend on browser support. Recognition fills the normal draft and never sends it automatically.
+- AI Review Detective searches matching stored evidence and asks the configured LLM for causes. Every displayed cause must cite review IDs that came back from the evidence search.
 
 ### Verified counts
 
 | Measure | Verified value |
 | ------- | -------------- |
 | Gallery capability modules | 8 |
-| Sidebar pages | 19 |
-| FastAPI route decorators in `backend/main.py` | 21 |
-| Backend tests passing | 79 |
+| Sidebar pages | 20 |
+| FastAPI route decorators in `backend/main.py` | 23 |
+| Backend tests passing | 90 |
 
-The backend test count was verified by running `python -m pytest -q` from `backend/`.
+The page and route counts and test count were verified against the current workspace.
 
 ### Review-to-insight pipeline and limitations
 
@@ -97,9 +114,17 @@ The backend test count was verified by running `python -m pytest -q` from `backe
 3. **Sentiment:** TextBlob polarity is Positive above `0.1`, Negative below `-0.1`, and Neutral otherwise.
 4. **Storage:** the backend stores reviews and their `SentimentResult` records.
 5. **Analytics:** dashboard and report values are derived from stored review data. Aspect Analysis counts matches against seven keyword lists; it is not a learned aspect model.
-6. **Assistant:** when configured, the backend LLM answers questions using the signed-in user's stored review data.
+6. **Assistant:** when configured, the backend LLM answers questions using the signed-in user's stored review data. Voice input uses browser speech recognition and voice output uses browser speech synthesis; no audio is sent to the backend.
+7. **Review Detective:** product matching is exact and case-insensitive, topic matching uses topic keywords, and the evidence response is limited to the signed-in user's reviews.
 
-TextBlob is the only sentiment engine currently run by the app. BERT is a comparison label only; it is not loaded or run. The 3D hero requires browser WebGL and CDN access; otherwise the static orb is shown.
+TextBlob is the only real sentiment engine currently run by the app. BERT and GPT-4 appear as model labels and comparison options only; they are not separate running sentiment engines. Customer Journey stages and aspect dimensions use keyword matching. Demo cards can appear on pages when no batch is loaded. AI features that require `LLM_API_KEY` return the honest `503` response `AI is not configured` instead of inventing an answer. Review Detective also requires internet access for the configured LLM call. The 3D hero requires browser WebGL and CDN access; otherwise the static orb is shown.
+
+### Future work (not built)
+
+- AI Debate Room
+- Assistant persona orb
+- Avatar Presenter
+- Review Galaxy
 
 ---
 
@@ -262,31 +287,60 @@ DB_NAME=sentimental_analyzer
 DB_USER=root
 DB_PASSWORD=your_mysql_password
 SECRET_KEY=your_secret_key_here
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+LLM_API_KEY=your_llm_api_key_here
 ```
 
-> Never commit your real `.env` file to GitHub. It is already listed in `.gitignore`.
+> Never commit your real `.env` file to GitHub. It is already listed in `.gitignore`. `LLM_API_KEY` is optional: features that use the configured LLM report not-configured or temporarily-unavailable states when it is absent or the provider cannot be reached.
 
 ---
 
 ## 📡 API Endpoints
 
-| Method   | Endpoint                | Description                        |
-| -------- | ----------------------- | ---------------------------------- |
-| `POST`   | `/login`                | User authentication                |
-| `POST`   | `/register`             | New user registration              |
-| `POST`   | `/analyze`              | Single review sentiment analysis   |
-| `POST`   | `/batch`                | Batch CSV analysis                 |
-| `POST`   | `/scrape-and-analyze`   | Scrape & analyze ecommerce reviews |
-| `GET`    | `/history`              | Fetch full review history          |
-| `GET`    | `/batches`              | Get all batch records              |
-| `GET`    | `/batches/{id}/reviews` | Get reviews for a specific batch   |
-| `DELETE` | `/batches/{id}`         | Delete a batch                     |
-| `GET`    | `/dashboard/metrics`    | Dashboard KPI metrics              |
-| `GET`    | `/dashboard/product-sentiment` | Dashboard product sentiment |
-| `DELETE` | `/history/singles`      | Clear single review history        |
-| `DELETE` | `/history/clear`        | Wipe all history                   |
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/register` | Create a user account |
+| `POST` | `/login` | Authenticate and return a JWT |
+| `GET` | `/dashboard/metrics` | Read dashboard metrics for the signed-in user |
+| `GET` | `/dashboard/product-sentiment` | Read product sentiment for the signed-in user |
+| `POST` | `/analyze` | Analyze one review |
+| `POST` | `/batch` | Analyze an uploaded review batch |
+| `GET` | `/batches` | List the signed-in user's batches |
+| `GET` | `/batches/{batch_id}/reviews` | Read one owned batch and its reviews |
+| `DELETE` | `/batches/{batch_id}` | Delete one owned batch |
+| `GET` | `/history` | Read user history |
+| `DELETE` | `/history/clear` | Clear the signed-in user's history |
+| `DELETE` | `/history/singles` | Clear the signed-in user's single reviews |
+| `GET` | `/dataset-intelligence` | Analyze dataset quality |
+| `GET` | `/reports/summary` | Generate a BI report |
+| `GET` | `/voice-of-customer` | Summarize voice-of-customer themes |
+| `GET` | `/product-quality` | Inspect product quality evidence |
+| `GET` | `/customer-journey` | Analyze keyword-defined journey stages |
+| `GET` | `/innovation-suggestions` | Generate innovation suggestions |
+| `GET` | `/model-performance` | Read model-performance metrics |
+| `POST` | `/chat` | Send a review assistant chat request |
+| `GET` | `/review-detective/evidence` | Find matching stored review evidence |
+| `POST` | `/review-detective/causes` | Ask for AI causes tied to returned review IDs |
+| `POST` | `/scrape-and-analyze` | Scrape and analyze ecommerce reviews |
 
 > Full interactive API docs available at: `http://localhost:8000/docs`
+
+### Verify it yourself
+
+Run these commands from the repository root:
+
+```bash
+python -c "import ast, pathlib; p=pathlib.Path('frontend/components/sidebar.py'); t=ast.parse(p.read_text(encoding='utf-8')); n=next(x.value for x in t.body if isinstance(x,ast.Assign) and any(isinstance(y,ast.Name) and y.id=='NAV_GROUPS' for y in x.targets)); print(sum(len(g.elts[1].elts) for g in n.elts))"
+python -c "import pathlib,re; s=pathlib.Path('backend/main.py').read_text(encoding='utf-8'); print(len(re.findall(r'^\\s*@(?:app|router)\\.(?:get|post|put|patch|delete)\\s*\\(',s,re.M)))"
+cd backend
+python -m pytest -q
+```
+
+Verified current results:
+
+- Sidebar pages: **20**, with Gallery first and Gallery as the default
+- FastAPI route decorators: **23**
+- Backend tests: **90 passed**
 
 ---
 
