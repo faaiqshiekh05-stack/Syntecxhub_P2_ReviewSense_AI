@@ -54,7 +54,7 @@ def spie(df,col='sentiment'):
         margin=dict(t=16,b=16,l=16,r=16),
     )
     fig.update_traces(textposition='inside',textinfo='percent+label',
-        textfont=dict(size=11,color='white'),
+        textfont=dict(size=11,color=THEME_COLORS["text"]),
         marker=dict(line=dict(color=THEME_COLORS["card"],width=3)))
     return plotly_layout(fig, CURRENT_THEME)
 
@@ -210,7 +210,11 @@ def bi_report_markdown(report,ai_report,generated_at,ai_error=None):
     return "\n".join(lines)+"\n"
 
 def sdiv(label):
-    st.markdown(f'<div class="sdiv"><div class="sdiv-line"></div><div class="sdiv-label">{label}</div><div class="sdiv-line" style="background:linear-gradient(90deg,transparent,rgba(124,58,237,0.3));"></div></div>',unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="sdiv"><div class="sdiv-line"></div><div class="sdiv-label">{label}</div>'
+        '<div class="sdiv-line" style="background:linear-gradient(90deg,var(--rs-background),var(--rs-indigo));"></div></div>',
+        unsafe_allow_html=True,
+    )
 
 # ═══════════════════════════════════════════════════════════
 #  AUTH
@@ -289,7 +293,7 @@ def show_main():
     # ══════════════════════════════════════════
     if menu == "Gallery":
         phdr("","Immersive 3D Gallery","Explore the review capabilities already in the app.")
-        render_gallery()
+        render_gallery(CURRENT_THEME)
 
     elif "Dashboard" in menu:
         phdr("🚀","Sentiment Dashboard","Overview of sentiment and review activity")
@@ -336,16 +340,43 @@ def show_main():
                     except: sent,pol,conf="Connection Error",0,0
 
                 cmap={
-                    "Positive":("#10b981","rgba(16,185,129,0.1)","rgba(16,185,129,0.35)","😊","#10b981"),
-                    "Neutral": ("#6366f1","rgba(99,102,241,0.1)","rgba(99,102,241,0.35)","😐","#6366f1"),
-                    "Negative":("#ef4444","rgba(239,68,68,0.1)","rgba(239,68,68,0.35)","😡","#ef4444"),
+                    "Positive": (
+                        THEME_COLORS["positive_text"],
+                        THEME_COLORS["positive_bg"],
+                        THEME_COLORS["positive_border"],
+                        "😊",
+                        THEME_COLORS["positive"],
+                    ),
+                    "Neutral": (
+                        THEME_COLORS["neutral_text"],
+                        THEME_COLORS["neutral_bg"],
+                        THEME_COLORS["neutral_border"],
+                        "😐",
+                        THEME_COLORS["neutral"],
+                    ),
+                    "Negative": (
+                        THEME_COLORS["negative_text"],
+                        THEME_COLORS["negative_bg"],
+                        THEME_COLORS["negative_border"],
+                        "😡",
+                        THEME_COLORS["negative"],
+                    ),
                 }
-                c,bg,bd,icon,glow=cmap.get(sent,("#6366f1","rgba(99,102,241,0.1)","rgba(99,102,241,0.35)","🔍","#6366f1"))
+                c,bg,bd,icon,glow=cmap.get(
+                    sent,
+                    (
+                        THEME_COLORS["neutral_text"],
+                        THEME_COLORS["neutral_bg"],
+                        THEME_COLORS["neutral_border"],
+                        "🔍",
+                        THEME_COLORS["neutral"],
+                    ),
+                )
 
                 st.markdown(f"""
                 <div style="background:{bg};border:1.5px solid {bd};border-radius:20px;
                             padding:38px 28px;text-align:center;margin:18px 0;
-                            box-shadow:0 0 40px {bg},inset 0 1px 0 rgba(255,255,255,0.05);">
+                            box-shadow:0 0 40px {bg},inset 0 1px 0 var(--rs-border);">
                     <div style="font-size:0.7rem;color:{c};font-weight:700;letter-spacing:2.5px;margin-bottom:12px;opacity:0.8;">
                         SENTIMENT VERDICT
                     </div>
@@ -353,10 +384,10 @@ def show_main():
                     <div style="font-size:2.4rem;font-weight:900;color:{c};margin-bottom:22px;
                                 text-shadow:0 0 30px {glow}40;">{sent.upper()}</div>
                     <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-                        <span style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:#64748b;">🤖 {model}</span>
-                        <span style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:#64748b;">🌐 {lang.upper()}</span>
-                        <span style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:#64748b;">🏷️ {cat}</span>
-                        <span style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:#64748b;">📦 {pn}</span>
+                        <span style="background:var(--rs-subtle);border:1px solid var(--rs-border);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:var(--rs-muted);">🤖 {model}</span>
+                        <span style="background:var(--rs-subtle);border:1px solid var(--rs-border);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:var(--rs-muted);">🌐 {lang.upper()}</span>
+                        <span style="background:var(--rs-subtle);border:1px solid var(--rs-border);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:var(--rs-muted);">🏷️ {cat}</span>
+                        <span style="background:var(--rs-subtle);border:1px solid var(--rs-border);border-radius:50px;padding:5px 15px;font-size:0.79rem;color:var(--rs-muted);">📦 {pn}</span>
                     </div>
                 </div>""",unsafe_allow_html=True)
 
@@ -402,10 +433,10 @@ def show_main():
         uf=st.file_uploader("📤 Upload CSV — needs a `text` or `review` column",type=["csv"])
         if uf:
             df=pd.read_csv(uf)
-            st.markdown(f"""<div style="background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.18);
+            st.markdown(f"""<div style="background:var(--rs-ai-bg);border:1px solid var(--rs-border);
                 border-radius:10px;padding:12px 18px;margin-bottom:14px;">
-                📋 Loaded <b style="color:#a78bfa;">{len(df):,}</b> rows from
-                <code style="background:rgba(124,58,237,0.12);padding:2px 8px;border-radius:6px;color:#22d3ee;font-family:'JetBrains Mono',monospace;">{uf.name}</code>
+                📋 Loaded <b style="color:var(--rs-violet);">{len(df):,}</b> rows from
+                <code style="background:var(--rs-subtle);padding:2px 8px;border-radius:6px;color:var(--rs-teal);font-family:'JetBrains Mono',monospace;">{uf.name}</code>
             </div>""",unsafe_allow_html=True)
 
             sdiv("PREVIEW")
@@ -447,11 +478,11 @@ def show_main():
         phdr("🌐","Web Scraper","Scrape & analyze ecommerce reviews live")
         c1,c2=st.columns([1.6,1])
         with c1:
-            st.markdown("<div style='font-weight:600;color:#94a3b8;font-size:0.85rem;margin-bottom:10px;'>📖 Quick Guide</div>",unsafe_allow_html=True)
+            st.markdown("<div style='font-weight:600;color:var(--rs-muted);font-size:0.85rem;margin-bottom:10px;'>📖 Quick Guide</div>",unsafe_allow_html=True)
             for i,t in enumerate(["Open any ecommerce site (Daraz, Amazon…)",
                 "Navigate to a specific product page","Copy the full URL from address bar",
                 "Paste below and configure options","Click Scrape & Analyze"],1):
-                st.markdown(f'<div class="astep"><div class="astep-n">{i}</div><div style="font-size:0.84rem;color:#64748b;">{t}</div></div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="astep"><div class="astep-n">{i}</div><div style="font-size:0.84rem;color:var(--rs-muted);">{t}</div></div>',unsafe_allow_html=True)
         with c2:
             st.markdown('<div class="panel"><div class="panel-title">✅ Supported Platforms</div>',unsafe_allow_html=True)
             for p in ["Daraz","Amazon","AliExpress","Noon","Flipkart","eBay","Any ecommerce site"]:
@@ -516,11 +547,11 @@ def show_main():
         if not batches:
             st.markdown("""<div style="text-align:center;padding:50px 20px;">
                 <div style="font-size:2.5rem;margin-bottom:12px;">📦</div>
-                <div style="color:#475569;font-weight:600;">No batches yet</div>
-                <div style="color:#334155;font-size:0.85rem;margin-top:4px;">Run a batch or scrape analysis to get started</div>
+                <div style="color:var(--rs-muted);font-weight:600;">No batches yet</div>
+                <div style="color:var(--rs-text);font-size:0.85rem;margin-top:4px;">Run a batch or scrape analysis to get started</div>
             </div>""",unsafe_allow_html=True)
         else:
-            st.markdown(f"<div style='color:#475569;font-size:0.83rem;margin-bottom:16px;'><b style='color:#a78bfa;'>{len(batches)}</b> total batches</div>",unsafe_allow_html=True)
+            st.markdown(f"<div style='color:var(--rs-muted);font-size:0.83rem;margin-bottom:16px;'><b style='color:var(--rs-violet);'>{len(batches)}</b> total batches</div>",unsafe_allow_html=True)
             for b in batches:
                 active=st.session_state['selected_batch_id']==b['batch_id']
                 ac="brow brow-active" if active else "brow"
@@ -535,24 +566,24 @@ def show_main():
                 <div class="{ac}">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
                         <div>
-                            <span style="font-weight:700;color:#e2e8f0;font-size:0.92rem;">
+                            <span style="font-weight:700;color:var(--rs-text);font-size:0.92rem;">
                                 📦 Batch #{b['batch_id']} — {b['filename']}{al}
                             </span>
                         </div>
-                        <span style="font-size:0.72rem;color:#334155;">{b['created_at']}</span>
+                        <span style="font-size:0.72rem;color:var(--rs-muted);">{b['created_at']}</span>
                     </div>
-                    <div style="font-size:0.78rem;color:#475569;margin-bottom:10px;">
+                    <div style="font-size:0.78rem;color:var(--rs-muted);margin-bottom:10px;">
                         🏷️ {b['category']} &nbsp;·&nbsp; 💬 {b['review_count']:,} reviews
                     </div>
                     <div style="display:flex;height:5px;border-radius:50px;overflow:hidden;gap:1px;margin-bottom:6px;">
-                        <div style="width:{pp}%;background:#10b981;"></div>
-                        <div style="width:{round(neu/tot_r*100)}%;background:#4f46e5;"></div>
-                        <div style="width:{np_}%;background:#ef4444;"></div>
+                        <div style="width:{pp}%;background:var(--rs-positive);"></div>
+                        <div style="width:{round(neu/tot_r*100)}%;background:var(--rs-neutral);"></div>
+                        <div style="width:{np_}%;background:var(--rs-negative);"></div>
                     </div>
                     <div style="display:flex;gap:14px;">
-                        <span style="color:#34d399;font-size:0.76rem;font-weight:500;">😊 {pos}</span>
-                        <span style="color:#818cf8;font-size:0.76rem;font-weight:500;">😐 {neu}</span>
-                        <span style="color:#f87171;font-size:0.76rem;font-weight:500;">😡 {neg}</span>
+                        <span style="color:var(--rs-positive-text);font-size:0.76rem;font-weight:500;">😊 {pos}</span>
+                        <span style="color:var(--rs-neutral-text);font-size:0.76rem;font-weight:500;">😐 {neu}</span>
+                        <span style="color:var(--rs-negative-text);font-size:0.76rem;font-weight:500;">😡 {neg}</span>
                     </div>
                 </div>""",unsafe_allow_html=True)
 
@@ -594,13 +625,13 @@ def show_main():
         plot_colors=get_theme_tokens(CURRENT_THEME)
 
         ASPECTS={
-            "🔋 Battery":  (["battery","charge","power","mah","drain"],"#f59e0b"),
-            "🏗️ Build Quality": (["quality","build","material","durability","sturdy","solid"],"#8b5cf6"),
-            "💰 Value":    (["price","cost","expensive","cheap","value","worth","money"],"#06b6d4"),
-            "🎨 Design":   (["design","look","appearance","style","color","aesthetic","beautiful"],"#ec4899"),
-            "🚚 Delivery": (["delivery","shipping","arrived","package","box","days"],"#10b981"),
-            "⚡ Performance":(["speed","fast","slow","performance","lag","smooth","work"],"#f97316"),
-            "🎧 Sound":    (["sound","audio","bass","treble","noise","volume","quality"],"#22d3ee"),
+            "🔋 Battery":  (["battery","charge","power","mah","drain"],plot_colors["neutral"]),
+            "🏗️ Build Quality": (["quality","build","material","durability","sturdy","solid"],plot_colors["violet"]),
+            "💰 Value":    (["price","cost","expensive","cheap","value","worth","money"],plot_colors["blue"]),
+            "🎨 Design":   (["design","look","appearance","style","color","aesthetic","beautiful"],plot_colors["primary"]),
+            "🚚 Delivery": (["delivery","shipping","arrived","package","box","days"],plot_colors["positive"]),
+            "⚡ Performance":(["speed","fast","slow","performance","lag","smooth","work"],plot_colors["teal"]),
+            "🎧 Sound":    (["sound","audio","bass","treble","noise","volume","quality"],plot_colors["negative"]),
         }
 
         if st.session_state['selected_batch_id']:
@@ -657,17 +688,17 @@ def show_main():
                 cols=st.columns(2)
                 for i,(_,row) in enumerate(adf.iterrows()):
                     sc=row['Score']; clr=row['Color']
-                    if sc>0.1:   lbl,lclr="Positive","#10b981"
-                    elif sc<-0.1:lbl,lclr="Negative","#ef4444"
-                    else:         lbl,lclr="Neutral","#6366f1"
+                    if sc>0.1:   lbl,lclr="Positive",plot_colors["positive_text"]
+                    elif sc<-0.1:lbl,lclr="Negative",plot_colors["negative_text"]
+                    else:         lbl,lclr="Neutral",plot_colors["neutral_text"]
                     pct=int(min(max((sc+1)/2*100,0),100))
                     with cols[i%2]:
                         st.markdown(f"""
                         <div class="aspect-row">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <span style="font-weight:600;color:#e2e8f0;font-size:0.88rem;">{row['Aspect']}</span>
+                                <span style="font-weight:600;color:var(--rs-text);font-size:0.88rem;">{row['Aspect']}</span>
                                 <div style="display:flex;align-items:center;gap:8px;">
-                                    <span style="font-size:0.72rem;color:#475569;">💬 {row['Mentions']} mentions</span>
+                                    <span style="font-size:0.72rem;color:var(--rs-muted);">💬 {row['Mentions']} mentions</span>
                                     <span style="background:{lclr}18;color:{lclr};border:1px solid {lclr}40;
                                                  padding:2px 10px;border-radius:50px;font-size:0.72rem;font-weight:700;">
                                         {sc:+.2f} {lbl}
@@ -682,10 +713,10 @@ def show_main():
         else:
             # Demo static data
             demo_asp=[
-                ("🔋 Battery",0.78,"#f59e0b",48),("🏗️ Build Quality",0.62,"#8b5cf6",31),
-                ("💰 Value",0.15,"#06b6d4",55),("🎨 Design",0.92,"#ec4899",27),
-                ("🚚 Delivery",-0.45,"#10b981",19),("⚡ Performance",-0.28,"#f97316",42),
-                ("🎧 Sound",0.55,"#22d3ee",33)
+                ("🔋 Battery",0.78,plot_colors["neutral"],48),("🏗️ Build Quality",0.62,plot_colors["violet"],31),
+                ("💰 Value",0.15,plot_colors["blue"],55),("🎨 Design",0.92,plot_colors["primary"],27),
+                ("🚚 Delivery",-0.45,plot_colors["positive"],19),("⚡ Performance",-0.28,plot_colors["teal"],42),
+                ("🎧 Sound",0.55,plot_colors["negative"],33)
             ]
             fig=go.Figure()
             fig.add_trace(go.Scatterpolar(
@@ -708,13 +739,15 @@ def show_main():
                 for asp,sc,clr,cnt in demo_asp:
                     pct=int(min(max((sc+1)/2*100,0),100))
                     lbl="Positive" if sc>0.1 else ("Negative" if sc<-0.1 else "Neutral")
-                    lclr="#10b981" if sc>0.1 else ("#ef4444" if sc<-0.1 else "#6366f1")
+                    lclr=plot_colors["positive_text"] if sc>0.1 else (
+                        plot_colors["negative_text"] if sc<-0.1 else plot_colors["neutral_text"]
+                    )
                     st.markdown(f"""
                     <div class="aspect-row">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                            <span style="font-weight:600;color:#e2e8f0;font-size:0.86rem;">{asp}</span>
+                            <span style="font-weight:600;color:var(--rs-text);font-size:0.86rem;">{asp}</span>
                             <div style="display:flex;gap:8px;align-items:center;">
-                                <span style="font-size:0.71rem;color:#475569;">💬 {cnt}</span>
+                                <span style="font-size:0.71rem;color:var(--rs-muted);">💬 {cnt}</span>
                                 <span style="background:{lclr}18;color:{lclr};border:1px solid {lclr}40;
                                              padding:2px 10px;border-radius:50px;font-size:0.71rem;font-weight:700;">{sc:+.2f}</span>
                             </div>
@@ -750,29 +783,41 @@ def show_main():
         def prod_card_html(p,rank):
             st_lbl,st_badge=prod_status(p["score"])
             stars_str="⭐"*int(p["stars"])+f" {p['stars']}/5"
-            tc={"Rising":"#10b981","Falling":"#ef4444","Stable":"#6366f1"}[p['trend']]
+            tc={
+                "Rising":THEME_COLORS["positive_text"],
+                "Falling":THEME_COLORS["negative_text"],
+                "Stable":THEME_COLORS["neutral_text"],
+            }[p['trend']]
             ti={"Rising":"📈","Falling":"📉","Stable":"➡️"}[p['trend']]
             tcls={"Rising":"trend-up","Falling":"trend-dn","Stable":"trend-st"}[p['trend']]
-            rank_clr=["#fbbf24","#94a3b8","#f97316"][rank-1] if rank<=3 else "#334155"
-            score_color="#10b981" if p['score']>50 else ("#ef4444" if p['score']<0 else "#f59e0b")
+            rank_clr=[
+                THEME_COLORS["neutral_text"],
+                THEME_COLORS["muted"],
+                THEME_COLORS["blue"],
+            ][rank-1] if rank<=3 else THEME_COLORS["muted"]
+            score_color=(
+                THEME_COLORS["positive_text"] if p['score']>50
+                else THEME_COLORS["negative_text"] if p['score']<0
+                else THEME_COLORS["neutral_text"]
+            )
             return f"""
             <div class="prod-card">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
                     <div style="display:flex;align-items:flex-start;gap:12px;">
-                        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+                        <div style="background:var(--rs-subtle);border:1px solid var(--rs-border);
                                     border-radius:8px;padding:6px 10px;font-size:0.72rem;font-weight:700;color:{rank_clr};">
                             #{rank}
                         </div>
                         <div>
                             <span class="badge {st_badge}">{st_lbl}</span>
-                            <div style="font-size:1rem;font-weight:700;color:#f1f5f9;margin:7px 0 3px;">{p['name']}</div>
-                            <span style="font-size:0.76rem;color:#475569;">🏷️ {p['category']}</span>
+                            <div style="font-size:1rem;font-weight:700;color:var(--rs-text);margin:7px 0 3px;">{p['name']}</div>
+                            <span style="font-size:0.76rem;color:var(--rs-muted);">🏷️ {p['category']}</span>
                         </div>
                     </div>
                     <div style="text-align:right;">
                         <div style="font-size:2rem;font-weight:900;color:{score_color};
-                                    text-shadow:0 0 20px {score_color}40;line-height:1;">{p['score']}</div>
-                        <div style="font-size:0.66rem;color:#334155;margin-top:1px;">SCORE</div>
+                                    text-shadow:none;line-height:1;">{p['score']}</div>
+                        <div style="font-size:0.66rem;color:var(--rs-muted);margin-top:1px;">SCORE</div>
                     </div>
                 </div>
                 <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px;">
@@ -780,17 +825,17 @@ def show_main():
                     <span class="chip">💬 {p['reviews']:,}</span>
                     <span class="{tcls}">{ti} {p['trend']}</span>
                 </div>
-                <div style="font-size:0.7rem;color:#334155;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Sentiment Mix</div>
+                <div style="font-size:0.7rem;color:var(--rs-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Sentiment Mix</div>
                 <div class="sbar-wrap">
                     <div class="sbar-pos" style="width:{int(p['pos_pct'])}%;"></div>
                     <div class="sbar-neu" style="width:{int(p['neu_pct'])}%;"></div>
                     <div class="sbar-neg" style="width:{int(p['neg_pct'])}%;"></div>
                 </div>
-                <div style="display:flex;gap:14px;font-size:0.76rem;color:#475569;margin-top:5px;">
-                    <span><span style="color:#10b981;font-weight:600;">{p['pos_pct']}%</span> Pos</span>
-                    <span><span style="color:#6366f1;font-weight:600;">{p['neu_pct']}%</span> Neu</span>
-                    <span><span style="color:#ef4444;font-weight:600;">{p['neg_pct']}%</span> Neg</span>
-                    <span style="margin-left:auto;color:#475569;">Polarity: <b style="color:#a78bfa;">{p['pol']:+.2f}</b></span>
+                <div style="display:flex;gap:14px;font-size:0.76rem;color:var(--rs-muted);margin-top:5px;">
+                    <span><span style="color:var(--rs-positive-text);font-weight:600;">{p['pos_pct']}%</span> Pos</span>
+                    <span><span style="color:var(--rs-neutral-text);font-weight:600;">{p['neu_pct']}%</span> Neu</span>
+                    <span><span style="color:var(--rs-negative-text);font-weight:600;">{p['neg_pct']}%</span> Neg</span>
+                    <span style="margin-left:auto;color:var(--rs-muted);">Polarity: <b style="color:var(--rs-violet);">{p['pol']:+.2f}</b></span>
                 </div>
             </div>"""
 
@@ -810,19 +855,23 @@ def show_main():
                 cards=build_cards(rdf)
                 if len(cards)>=3:
                     top3=cards[:3]
-                    colors=["#fbbf24","#94a3b8","#f97316"]
+                    colors=[
+                        THEME_COLORS["neutral_text"],
+                        THEME_COLORS["muted"],
+                        THEME_COLORS["blue"],
+                    ]
                     medals=["🥇","🥈","🥉"]
                     c1,c2,c3=st.columns(3)
                     for col,p,clr,med in zip([c1,c2,c3],top3,colors,medals):
                         with col:
                             st.markdown(f"""
-                            <div style="background:linear-gradient(135deg,#0c0c1a,#111128);border:1px solid {clr}30;
+                            <div style="background:var(--rs-card);border:1px solid {clr}30;
                                         border-top:2px solid {clr};border-radius:14px;padding:18px 16px;
                                         text-align:center;margin-bottom:14px;">
                                 <div style="font-size:1.8rem;margin-bottom:8px;">{med}</div>
-                                <div style="font-weight:700;color:#f1f5f9;font-size:0.9rem;margin-bottom:4px;">{p['name']}</div>
+                                <div style="font-weight:700;color:var(--rs-text);font-size:0.9rem;margin-bottom:4px;">{p['name']}</div>
                                 <div style="font-size:1.6rem;font-weight:900;color:{clr};margin-bottom:6px;">{p['score']}</div>
-                                <div style="font-size:0.72rem;color:#475569;">{p['reviews']:,} reviews · ⭐{p['stars']}</div>
+                                <div style="font-size:0.72rem;color:var(--rs-muted);">{p['reviews']:,} reviews · ⭐{p['stars']}</div>
                             </div>""",unsafe_allow_html=True)
 
                 sdiv("ALL PRODUCT CARDS")
@@ -867,14 +916,14 @@ def show_main():
 
         threshold=st.session_state['ban_threshold']
         st.markdown(f"""
-        <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);
+        <div style="background:var(--rs-negative-bg);border:1px solid var(--rs-negative-border);
                     border-radius:10px;padding:12px 18px;margin-bottom:18px;
                     display:flex;align-items:center;justify-content:space-between;">
             <div>
-                <span style="color:#f87171;font-weight:600;font-size:0.88rem;">⚠️ Active Ban Threshold</span>
-                <span style="color:#475569;font-size:0.8rem;margin-left:10px;">Products scoring below this are flagged for removal</span>
+                <span style="color:var(--rs-negative-text);font-weight:600;font-size:0.88rem;">⚠️ Active Ban Threshold</span>
+                <span style="color:var(--rs-muted);font-size:0.8rem;margin-left:10px;">Products scoring below this are flagged for removal</span>
             </div>
-            <span style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);
+            <span style="background:var(--rs-negative-bg);color:var(--rs-negative-text);border:1px solid var(--rs-negative-border);
                          padding:4px 14px;border-radius:50px;font-weight:700;font-size:0.9rem;">{threshold}</span>
         </div>""",unsafe_allow_html=True)
 
@@ -908,44 +957,48 @@ def show_main():
                 if banned:
                     sdiv(f"BANNED PRODUCTS — {len(banned)} flagged")
                     for p in banned:
-                        tc={"Rising":"#10b981","Falling":"#ef4444","Stable":"#6366f1"}[p['trend']]
+                        tc={
+                            "Rising":THEME_COLORS["positive_text"],
+                            "Falling":THEME_COLORS["negative_text"],
+                            "Stable":THEME_COLORS["neutral_text"],
+                        }[p['trend']]
                         ti={"Rising":"📈","Falling":"📉","Stable":"➡️"}[p['trend']]
                         neg_w=int(p['neg_pct'])
                         st.markdown(f"""
                         <div class="ban-card">
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
                                 <div>
-                                    <div style="font-size:1rem;font-weight:800;color:#ef4444;margin-bottom:4px;">🚫 {p['name']}</div>
+                                    <div style="font-size:1rem;font-weight:800;color:var(--rs-negative-text);margin-bottom:4px;">🚫 {p['name']}</div>
                                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                        <span style="font-size:0.75rem;color:#9a3412;">🏷️ {p['category']}</span>
-                                        <span style="font-size:0.75rem;color:#9a3412;">💬 {p['reviews']:,} reviews</span>
+                                        <span style="font-size:0.75rem;color:var(--rs-muted);">🏷️ {p['category']}</span>
+                                        <span style="font-size:0.75rem;color:var(--rs-muted);">💬 {p['reviews']:,} reviews</span>
                                         <span style="font-size:0.75rem;color:{tc};">{ti} {p['trend']}</span>
                                     </div>
                                 </div>
                                 <div style="text-align:right;">
-                                    <div style="font-size:1.8rem;font-weight:900;color:#ef4444;line-height:1;text-shadow:0 0 20px rgba(239,68,68,0.4);">{p['score']}</div>
-                                    <div style="font-size:0.65rem;color:#7f1d1d;margin-top:1px;">SCORE</div>
+                                    <div style="font-size:1.8rem;font-weight:900;color:var(--rs-negative-text);line-height:1;">{p['score']}</div>
+                                    <div style="font-size:0.65rem;color:var(--rs-muted);margin-top:1px;">SCORE</div>
                                 </div>
                             </div>
                             <div style="display:flex;gap:16px;margin-bottom:10px;">
                                 <div style="text-align:center;">
-                                    <div style="font-size:1.1rem;font-weight:700;color:#ef4444;">{p['neg']}
-                                        <span style="font-size:0.72rem;color:#7f1d1d;">({p['neg_pct']}%)</span>
+                                    <div style="font-size:1.1rem;font-weight:700;color:var(--rs-negative-text);">{p['neg']}
+                                        <span style="font-size:0.72rem;color:var(--rs-muted);">({p['neg_pct']}%)</span>
                                     </div>
-                                    <div style="font-size:0.68rem;color:#7f1d1d;text-transform:uppercase;letter-spacing:0.5px;">Negative</div>
+                                    <div style="font-size:0.68rem;color:var(--rs-muted);text-transform:uppercase;letter-spacing:0.5px;">Negative</div>
                                 </div>
                                 <div style="text-align:center;">
-                                    <div style="font-size:1.1rem;font-weight:700;color:#fbbf24;">⭐ {p['stars']}/5</div>
-                                    <div style="font-size:0.68rem;color:#7f1d1d;text-transform:uppercase;letter-spacing:0.5px;">Rating</div>
+                                    <div style="font-size:1.1rem;font-weight:700;color:var(--rs-neutral-text);">⭐ {p['stars']}/5</div>
+                                    <div style="font-size:0.68rem;color:var(--rs-muted);text-transform:uppercase;letter-spacing:0.5px;">Rating</div>
                                 </div>
                                 <div style="text-align:center;">
-                                    <div style="font-size:1.1rem;font-weight:700;color:#fca5a5;">{p['pol']:+.2f}</div>
-                                    <div style="font-size:0.68rem;color:#7f1d1d;text-transform:uppercase;letter-spacing:0.5px;">Polarity</div>
+                                    <div style="font-size:1.1rem;font-weight:700;color:var(--rs-negative-text);">{p['pol']:+.2f}</div>
+                                    <div style="font-size:0.68rem;color:var(--rs-muted);text-transform:uppercase;letter-spacing:0.5px;">Polarity</div>
                                 </div>
                             </div>
-                            <div style="font-size:0.7rem;color:#7f1d1d;margin-bottom:4px;">Negative Severity</div>
-                            <div style="background:rgba(255,255,255,0.04);border-radius:50px;height:6px;overflow:hidden;">
-                                <div style="width:{neg_w}%;background:linear-gradient(90deg,#ef4444,#f97316);height:100%;border-radius:50px;box-shadow:0 0 8px rgba(239,68,68,0.5);"></div>
+                            <div style="font-size:0.7rem;color:var(--rs-muted);margin-bottom:4px;">Negative Severity</div>
+                            <div style="background:var(--rs-subtle);border-radius:50px;height:6px;overflow:hidden;">
+                                <div style="width:{neg_w}%;background:linear-gradient(90deg,var(--rs-negative),var(--rs-neutral));height:100%;border-radius:50px;"></div>
                             </div>
                         </div>""",unsafe_allow_html=True)
 
@@ -984,22 +1037,26 @@ def show_main():
                     sdiv(f"SAFE PRODUCTS — {len(safe)} cleared")
                     cols=st.columns(2)
                     for i,p in enumerate(safe):
-                        tc={"Rising":"#10b981","Falling":"#ef4444","Stable":"#6366f1"}[p['trend']]
+                        tc={
+                            "Rising":THEME_COLORS["positive_text"],
+                            "Falling":THEME_COLORS["negative_text"],
+                            "Stable":THEME_COLORS["neutral_text"],
+                        }[p['trend']]
                         ti={"Rising":"📈","Falling":"📉","Stable":"➡️"}[p['trend']]
                         with cols[i%2]:
                             st.markdown(f"""
                             <div class="safe-card">
                                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                                     <div>
-                                        <div style="font-size:0.95rem;font-weight:700;color:#10b981;margin-bottom:3px;">✅ {p['name']}</div>
-                                        <span style="font-size:0.75rem;color:#065f46;">🏷️ {p['category']}</span>
+                                        <div style="font-size:0.95rem;font-weight:700;color:var(--rs-positive-text);margin-bottom:3px;">✅ {p['name']}</div>
+                                        <span style="font-size:0.75rem;color:var(--rs-muted);">🏷️ {p['category']}</span>
                                     </div>
                                     <div style="text-align:right;">
-                                        <div style="font-size:1.5rem;font-weight:800;color:#10b981;line-height:1;text-shadow:0 0 16px rgba(16,185,129,0.4);">{p['score']}</div>
-                                        <div style="font-size:0.64rem;color:#064e3b;">SCORE</div>
+                                        <div style="font-size:1.5rem;font-weight:800;color:var(--rs-positive-text);line-height:1;">{p['score']}</div>
+                                        <div style="font-size:0.64rem;color:var(--rs-muted);">SCORE</div>
                                     </div>
                                 </div>
-                                <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.77rem;color:#6ee7b7;">
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.77rem;color:var(--rs-positive-text);">
                                     <span>💬 {p['reviews']:,} reviews</span>
                                     <span>⭐ {p['stars']}/5</span>
                                     <span>😡 {p['neg']} neg ({p['neg_pct']}%)</span>
@@ -1017,10 +1074,10 @@ def show_main():
                 st.markdown(f"""
                 <div class="ban-card">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                        <div style="font-size:0.98rem;font-weight:800;color:#ef4444;">🚫 {p['name']}</div>
-                        <div style="font-size:1.6rem;font-weight:900;color:#ef4444;">{p['score']}</div>
+                        <div style="font-size:0.98rem;font-weight:800;color:var(--rs-negative-text);">🚫 {p['name']}</div>
+                        <div style="font-size:1.6rem;font-weight:900;color:var(--rs-negative-text);">{p['score']}</div>
                     </div>
-                    <div style="font-size:0.8rem;color:#fca5a5;display:flex;gap:14px;flex-wrap:wrap;">
+                    <div style="font-size:0.8rem;color:var(--rs-negative-text);display:flex;gap:14px;flex-wrap:wrap;">
                         <span>🏷️ {p['category']}</span><span>💬 {p['reviews']}</span>
                         <span>😡 {p['neg']} ({p['neg_pct']}%)</span><span>⭐ {p['stars']}/5</span>
                     </div>
@@ -1061,7 +1118,7 @@ def show_main():
         sdiv("DANGER ZONE")
         d1,d2=st.columns(2)
         with d1:
-            st.markdown('<div class="dz-orange"><div style="font-weight:600;color:#f97316;margin-bottom:3px;">🔎 Clear Single Reviews</div><div style="font-size:0.8rem;color:#9a3412;">Removes only single-review entries. Batch data is kept.</div></div>',unsafe_allow_html=True)
+            st.markdown('<div class="dz-orange"><div style="font-weight:600;color:var(--rs-neutral-text);margin-bottom:3px;">🔎 Clear Single Reviews</div><div style="font-size:0.8rem;color:var(--rs-muted);">Removes only single-review entries. Batch data is kept.</div></div>',unsafe_allow_html=True)
             if st.button("🗑️ Clear Single History",use_container_width=True):
                 try:
                     r=requests.delete(f"{API_URL}/history/singles",headers=auth_headers())
@@ -1070,7 +1127,7 @@ def show_main():
                     else: st.error("Failed.")
                 except Exception as e: st.error(f"Error: {e}")
         with d2:
-            st.markdown('<div class="dz-red"><div style="font-weight:600;color:#ef4444;margin-bottom:3px;">💣 Wipe All Data</div><div style="font-size:0.8rem;color:#991b1b;">Permanently deletes ALL records. Cannot be undone.</div></div>',unsafe_allow_html=True)
+            st.markdown('<div class="dz-red"><div style="font-weight:600;color:var(--rs-negative-text);margin-bottom:3px;">💣 Wipe All Data</div><div style="font-size:0.8rem;color:var(--rs-muted);">Permanently deletes ALL records. Cannot be undone.</div></div>',unsafe_allow_html=True)
             if st.button("💣 Wipe All History",use_container_width=True):
                 try:
                     r=requests.delete(f"{API_URL}/history/clear",headers=auth_headers())
@@ -1097,11 +1154,11 @@ def show_main():
         sdiv("RISK ENGINE")
         st.markdown('<div class="set-panel">',unsafe_allow_html=True)
         st.markdown('<div class="set-title">🚫 Ban Threshold</div>',unsafe_allow_html=True)
-        st.markdown(f"<div style='font-size:0.82rem;color:#475569;margin-bottom:12px;'>Products with a sentiment score at or below this value are flagged as banned in Risk Management.</div>",unsafe_allow_html=True)
+        st.markdown(f"<div style='font-size:0.82rem;color:var(--rs-muted);margin-bottom:12px;'>Products with a sentiment score at or below this value are flagged as banned in Risk Management.</div>",unsafe_allow_html=True)
         st.session_state['ban_threshold']=st.slider("",min_value=-100,max_value=0,value=st.session_state['ban_threshold'],label_visibility="collapsed")
         st.markdown(f"""<div style="display:flex;gap:16px;margin-top:10px;">
-            <span class="chip">Current: <b style="color:#ef4444;margin-left:4px;">{st.session_state['ban_threshold']}</b></span>
-            <span class="chip">Recommended: <b style="color:#f59e0b;margin-left:4px;">-30</b></span>
+            <span class="chip">Current: <b style="color:var(--rs-negative-text);margin-left:4px;">{st.session_state['ban_threshold']}</b></span>
+            <span class="chip">Recommended: <b style="color:var(--rs-neutral-text);margin-left:4px;">-30</b></span>
         </div>""",unsafe_allow_html=True)
         st.markdown('</div>',unsafe_allow_html=True)
 
@@ -1110,15 +1167,15 @@ def show_main():
         <div class="set-panel">
             <div style="display:flex;justify-content:space-between;align-items:center;">
                 <div>
-                    <div style="font-size:1rem;font-weight:700;color:#f1f5f9;margin-bottom:4px;">🧠 ReviewSense AI</div>
-                    <div style="font-size:0.8rem;color:#475569;">Advanced Ecommerce Sentiment Intelligence Platform</div>
-                    <div style="font-size:0.75rem;color:#334155;margin-top:8px;">
+                    <div style="font-size:1rem;font-weight:700;color:var(--rs-text);margin-bottom:4px;">🧠 ReviewSense AI</div>
+                    <div style="font-size:0.8rem;color:var(--rs-muted);">Advanced Ecommerce Sentiment Intelligence Platform</div>
+                    <div style="font-size:0.75rem;color:var(--rs-muted);margin-top:8px;">
                         Built with FastAPI · Streamlit · MySQL · TextBlob · Plotly
                     </div>
                 </div>
                 <div style="text-align:right;">
-                    <div style="font-size:0.72rem;color:#334155;font-family:'JetBrains Mono',monospace;">v2.0.0</div>
-                    <div style="font-size:0.7rem;color:#1e293b;margin-top:2px;">2026</div>
+                    <div style="font-size:0.72rem;color:var(--rs-muted);font-family:'JetBrains Mono',monospace;">v2.0.0</div>
+                    <div style="font-size:0.7rem;color:var(--rs-muted);margin-top:2px;">2026</div>
                 </div>
             </div>
         </div>""",unsafe_allow_html=True)

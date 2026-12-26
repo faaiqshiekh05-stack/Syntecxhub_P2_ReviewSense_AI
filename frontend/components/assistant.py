@@ -257,6 +257,11 @@ def _queue_message(message):
     st.rerun()
 
 
+def _close_assistant():
+    st.session_state["assistant_open"] = False
+    st.rerun()
+
+
 def _on_voice_component_state_change():
     return None
 
@@ -293,10 +298,16 @@ def render_assistant(api_url, auth_headers, handle_unauthorized):
             st.rerun()
         return
 
-    st.markdown('<div class="rs-drawer-backdrop"></div>', unsafe_allow_html=True)
+    if st.button(
+        "Close assistant",
+        key="rs_assistant_backdrop",
+        help="Close assistant",
+    ):
+        _close_assistant()
+
     with st.container(key="rs_drawer"):
         with st.container(key="rs_drawer_header"):
-            title, expand, close = st.columns([7, 1, 1])
+            title, controls = st.columns([1, 1], gap="small")
             with title:
                 st.markdown(
                     """
@@ -311,15 +322,19 @@ def render_assistant(api_url, auth_headers, handle_unauthorized):
                     """,
                     unsafe_allow_html=True,
                 )
-            with expand:
-                if st.button("↗", key="rs_assistant_expand", help="Open the AI Chatbot page"):
-                    st.session_state["assistant_open"] = False
-                    st.session_state["active_menu"] = "AI Chatbot"
-                    st.rerun()
-            with close:
-                if st.button("×", key="rs_assistant_close", help="Close assistant"):
-                    st.session_state["assistant_open"] = False
-                    st.rerun()
+            with controls:
+                expand, close, close_text = st.columns([1, 1, 1.4], gap="small")
+                with expand:
+                    if st.button("↗", key="rs_assistant_expand", help="Open full page"):
+                        st.session_state["assistant_open"] = False
+                        st.session_state["active_menu"] = "AI Chatbot"
+                        st.rerun()
+                with close:
+                    if st.button("×", key="rs_assistant_close", help="Close assistant"):
+                        _close_assistant()
+                with close_text:
+                    if st.button("Close", key="rs_assistant_close_text", help="Close assistant"):
+                        _close_assistant()
             st.markdown('<div class="rs-assistant-divider"></div>', unsafe_allow_html=True)
 
         pending_message = st.session_state.get("assistant_pending_message")
