@@ -8,8 +8,8 @@ from components.sidebar import NAV_GROUPS
 from components.theme import get_theme_tokens
 
 
-API_ROUTE_COUNT = 21  # Counted from FastAPI route decorators in backend/main.py.
-BACKEND_TEST_COUNT = 79  # Verified with `python -m pytest --collect-only -q` in backend.
+API_ROUTE_COUNT = 23  # Counted from FastAPI route decorators in backend/main.py.
+BACKEND_TEST_COUNT = 90  # Verified with `python -m pytest -q` in backend.
 GALLERY_OPEN_CARD_KEY = "rs_gal_open_card"
 GALLERY_FILTER_KEY = "rs_gal_filter"
 
