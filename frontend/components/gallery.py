@@ -852,7 +852,7 @@ def render_gallery(theme="light"):
 
     st.markdown('<h2 class="rs-gal-section-title">Verified project counts</h2>',
                 unsafe_allow_html=True)
-    page_count = sum(len(pages) for _, pages in NAV_GROUPS) - 1
+    page_count = sum(len(pages) for _, pages in NAV_GROUPS)
     stat_values = (
         ("AI modules", len(CAPABILITIES)),
         ("Pages", page_count),
